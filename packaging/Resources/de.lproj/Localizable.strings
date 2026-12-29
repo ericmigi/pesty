@@ -308,3 +308,6 @@
 "%lld clips could not be read." = "%lld Clips konnten nicht gelesen werden.";
 "Could not import from Paste" = "Import aus Paste nicht möglich";
 "Paste has no text clips to import." = "Paste enthält keine Text-Clips zum Importieren.";
+"Delete images after a week" = "Bilder nach einer Woche löschen";
+"Delete images older than a week?" = "Bilder löschen, die älter als eine Woche sind?";
+"They are removed from history now, and there is no undo. Pinned images are kept." = "Sie werden jetzt aus dem Verlauf entfernt; das lässt sich nicht widerrufen. Angeheftete Bilder bleiben erhalten.";

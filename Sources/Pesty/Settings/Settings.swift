@@ -205,6 +205,7 @@ final class Settings {
         static let historyLimit = "historyLimit"
         static let historyRetentionMode = "historyRetentionMode"
         static let historyRetentionDays = "historyRetentionDays"
+        static let deleteOldImages = "deleteOldImages"
         static let hotkeyKeyCode = "hotkeyKeyCode"
         static let hotkeyModifiers = "hotkeyModifiers"
         static let quickPasteModifier = "quickPasteModifier"
@@ -255,6 +256,11 @@ final class Settings {
             if historyRetentionDays < 0 { historyRetentionDays = 0; return }
             d.set(historyRetentionDays, forKey: Keys.historyRetentionDays)
         }
+    }
+
+    /// Drops image clips from history after a week, whatever the limit above keeps.
+    var deleteOldImages: Bool {
+        didSet { guard isLoaded else { return }; d.set(deleteOldImages, forKey: Keys.deleteOldImages) }
     }
 
     private(set) var hotkeyKeyCode: Int
@@ -406,6 +412,7 @@ final class Settings {
             Keys.historyLimit: 500,
             Keys.historyRetentionMode: HistoryRetentionMode.itemCount.rawValue,
             Keys.historyRetentionDays: 30,
+            Keys.deleteOldImages: false,
             Keys.hotkeyKeyCode: kVK_ANSI_V,
             Keys.hotkeyModifiers: cmdKey | shiftKey,
             Keys.quickPasteModifier: cmdKey,
@@ -437,6 +444,7 @@ final class Settings {
         historyRetentionMode = HistoryRetentionMode(rawValue: d.string(forKey: Keys.historyRetentionMode) ?? "")
             ?? .itemCount
         historyRetentionDays = max(0, d.integer(forKey: Keys.historyRetentionDays))
+        deleteOldImages = d.bool(forKey: Keys.deleteOldImages)
         hotkeyKeyCode = d.integer(forKey: Keys.hotkeyKeyCode)
         hotkeyModifiers = d.integer(forKey: Keys.hotkeyModifiers)
         quickPasteModifier = d.integer(forKey: Keys.quickPasteModifier)

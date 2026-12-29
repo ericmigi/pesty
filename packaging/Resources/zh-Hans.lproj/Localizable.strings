@@ -315,3 +315,6 @@
 "%lld clips could not be read." = "%lld 条剪贴内容无法读取。";
 "Could not import from Paste" = "无法从 Paste 导入";
 "Paste has no text clips to import." = "Paste 中没有可导入的文本剪贴内容。";
+"Delete images after a week" = "一周后删除图片";
+"Delete images older than a week?" = "删除超过一周的图片？";
+"They are removed from history now, and there is no undo. Pinned images are kept." = "这些图片将立即从历史记录中移除，且无法撤销。已固定的图片会保留。";

@@ -348,6 +348,7 @@ private struct HistoryRetentionSettings: View {
     @State private var draftDays = Settings.shared.historyRetentionDays
     @State private var pendingRemovalCount = 0
     @State private var confirmingChange = false
+    @State private var confirmingImages = false
     @State private var historyChanged = false
     @State private var storageBytes: Int64?
 
@@ -404,6 +405,25 @@ private struct HistoryRetentionSettings: View {
                 Stepper(value: $draftLimit, in: 50...5000, step: 50) {
                     LabeledContent("Keep at most", value: String(localized: "\(draftLimit) clips"))
                 }
+            }
+            Toggle("Delete images after a week", isOn: Binding(
+                get: { settings.deleteOldImages },
+                set: { on in
+                    if on, !ClipboardStore.shared.oldImages().isEmpty {
+                        confirmingImages = true
+                    } else {
+                        settings.deleteOldImages = on
+                    }
+                }
+            ))
+            .alert("Delete images older than a week?", isPresented: $confirmingImages) {
+                Button("Delete", role: .destructive) {
+                    settings.deleteOldImages = true
+                    ClipboardStore.shared.applyRetentionPolicy()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("They are removed from history now, and there is no undo. Pinned images are kept.")
             }
         } header: {
             Text("History")

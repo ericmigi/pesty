@@ -9,8 +9,10 @@ enum Theme {
     static let fileIconSize: CGFloat = 64
 
     static let panelTint = Color(nsColor: .windowBackgroundColor).opacity(0.35)
-    static let cardBody = Color.white.opacity(0.94)
-    static let cardBorder = Color.black.opacity(0.12)
+    static let cardBody = adaptive(light: NSColor(white: 1, alpha: 0.94), dark: NSColor(white: 0.09, alpha: 0.96))
+    static let cardBorder = adaptive(light: NSColor(white: 0, alpha: 0.12), dark: NSColor(white: 1, alpha: 0.12))
+    static let checkerBase = adaptive(light: .white, dark: NSColor(white: 0.13, alpha: 1))
+    static let checkerSquare = adaptive(light: NSColor(white: 0.87, alpha: 1), dark: NSColor(white: 0.19, alpha: 1))
     static let selection = Color(red: 0.0, green: 0.478, blue: 1.0)
     static let selectedCardRing: CGFloat = 6
     // Leave 43 pt beyond the selected-card ring at either strip edge while
@@ -21,18 +23,36 @@ enum Theme {
     static let chromeTextSecondary = chromeTextPrimary.opacity(0.84)
     static let chromeTextTertiary = chromeTextPrimary.opacity(0.68)
 
-    static let cardTextPrimary = Color.black.opacity(0.82)
-    static let cardTextSecondary = Color.black.opacity(0.64)
-    static let cardTextTertiary = Color.black.opacity(0.58)
+    static let cardTextPrimary = adaptive(light: NSColor(white: 0, alpha: 0.82), dark: NSColor(white: 1, alpha: 0.92))
+    static let cardTextSecondary = adaptive(light: NSColor(white: 0, alpha: 0.64), dark: NSColor(white: 1, alpha: 0.68))
+    static let cardTextTertiary = adaptive(light: NSColor(white: 0, alpha: 0.58), dark: NSColor(white: 1, alpha: 0.58))
+
+    private static func adaptive(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) {
+            $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        })
+    }
 
     static func textColor(on background: Color) -> Color {
-        guard let rgb = NSColor(background).usingColorSpace(.sRGB) else { return .white }
+        luminance(of: background) > 0.179 ? .black : .white
+    }
+
+    /// Dark cards keep white header labels, so a header too light for them is
+    /// darkened just enough, keeping its hue and saturation.
+    static func darkHeader(_ color: Color) -> Color {
+        let luminance = luminance(of: color)
+        guard luminance > 0.179, let rgb = NSColor(color).usingColorSpace(.sRGB) else { return color }
+        let scale = pow(0.17 / luminance, 1 / 2.2)
+        return Color(red: rgb.redComponent * scale, green: rgb.greenComponent * scale, blue: rgb.blueComponent * scale)
+    }
+
+    private static func luminance(of color: Color) -> CGFloat {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return 0 }
         func linear(_ component: CGFloat) -> CGFloat {
             component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
         }
-        let luminance = 0.2126 * linear(rgb.redComponent)
+        return 0.2126 * linear(rgb.redComponent)
             + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent)
-        return luminance > 0.179 ? .black : .white
     }
 
     static let fieldBG = chromeTextPrimary.opacity(0.09)

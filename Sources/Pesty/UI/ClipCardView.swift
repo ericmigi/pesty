@@ -7,13 +7,17 @@ struct ClipCardView: View {
     let index: Int
     let selected: Bool
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hovering = false
     @State private var preview: NSImage?
     @State private var previewFailed = false
     @State private var fileInfo: ClipPreviewProvider.FileInfo?
     private var store: ClipboardStore { ClipboardStore.shared }
     private var settings: Settings { Settings.shared }
-    private var headerColor: Color { SourceColor.color(for: item.sourceBundleID) }
+    private var headerColor: Color {
+        let color = SourceColor.color(for: item.sourceBundleID)
+        return colorScheme == .dark ? Theme.darkHeader(color) : color
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -468,7 +472,7 @@ private struct CheckerboardBackground: View {
 
     var body: some View {
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.checkerBase))
             let columns = Int(ceil(size.width / square))
             let rows = Int(ceil(size.height / square))
             for row in 0..<max(rows, 0) {
@@ -477,7 +481,7 @@ private struct CheckerboardBackground: View {
                                       y: CGFloat(row) * square,
                                       width: square,
                                       height: square)
-                    context.fill(Path(rect), with: .color(Color(white: 0.87)))
+                    context.fill(Path(rect), with: .color(Theme.checkerSquare))
                 }
             }
         }

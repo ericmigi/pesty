@@ -211,5 +211,9 @@ final class ClipOrganizationTests: XCTestCase {
         XCTAssertEqual(Theme.textColor(on: .yellow), .black)
         XCTAssertEqual(Theme.textColor(on: .black), .white)
         XCTAssertEqual(Theme.textColor(on: Color(white: 0.1)), .white)
+        for light in [Color.white, .yellow, Color(red: 0.85, green: 0.66, blue: 0.22), Color(white: 0.5)] {
+            XCTAssertEqual(Theme.textColor(on: Theme.darkHeader(light)), .white)
+        }
+        XCTAssertEqual(Theme.darkHeader(.black), .black)
     }
 }

@@ -372,6 +372,12 @@ final class ClipboardStore {
     func applyRetentionPolicy() { if trimHistory() { scheduleSave() } }
 
     func retentionRemovalCount(mode: HistoryRetentionMode, limit: Int, days: Int) -> Int {
+        let images = Settings.shared.deleteOldImages ? Set(oldImages().map(\.id)) : []
+        let history = history.filter { !images.contains($0.id) }
+        return images.count + removalCount(in: history, mode: mode, limit: limit, days: days)
+    }
+
+    private func removalCount(in history: [ClipItem], mode: HistoryRetentionMode, limit: Int, days: Int) -> Int {
         switch mode {
         case .itemCount:
             return max(0, history.count - max(20, limit))
@@ -383,6 +389,12 @@ final class ClipboardStore {
             let byAge = history.filter { $0.createdAt < cutoff }.count
             return byAge + max(0, (history.count - byAge) - Self.timeRetentionSafetyCap)
         }
+    }
+
+    /// Image clips the one-week image rule removes from history.
+    func oldImages() -> [ClipItem] {
+        guard let cutoff = Self.retentionCutoff(daysAgo: 7) else { return [] }
+        return history.filter { $0.type == .image && $0.createdAt < cutoff }
     }
 
     private static let timeRetentionSafetyCap = 100_000
@@ -400,11 +412,15 @@ final class ClipboardStore {
 
     @discardableResult
     private func trimHistory() -> Bool {
-        var removed: [ClipItem] = []
+        var removed = Settings.shared.deleteOldImages ? oldImages() : []
+        if !removed.isEmpty {
+            let ids = Set(removed.map(\.id))
+            history.removeAll { ids.contains($0.id) }
+        }
         switch Settings.shared.historyRetentionMode {
         case .itemCount:
             if history.count > historyLimit {
-                removed = Array(history[historyLimit...])
+                removed += Array(history[historyLimit...])
                 history.removeLast(history.count - historyLimit)
             }
         case .timeInterval:

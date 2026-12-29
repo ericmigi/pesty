@@ -89,6 +89,40 @@ final class KeyboardSelectionTests: XCTestCase {
         XCTAssertEqual(store.selectedItems, [clips[2]])
     }
 
+    func testImageRuleDropsOnlyWeekOldUnpinnedImages() throws {
+        let (store, clips) = makeStore()
+        let settings = Settings.shared
+        let saved = (settings.deleteOldImages, settings.historyRetentionMode, settings.historyRetentionDays)
+        defer { (settings.deleteOldImages, settings.historyRetentionMode, settings.historyRetentionDays) = saved }
+        (settings.deleteOldImages, settings.historyRetentionMode, settings.historyRetentionDays) = (false, .timeInterval, 0)
+        func image(_ hash: String, daysAgo: Double) -> ClipItem {
+            ClipItem(type: .image, imageFileName: store.storeImageData(Data(hash.utf8)), imageHash: hash, createdAt: Date().addingTimeInterval(-daysAgo * 86_400))
+        }
+        let (fresh, old, pinned) = (image("fresh", daysAgo: 6), image("old", daysAgo: 8), image("pinned", daysAgo: 8))
+        var oldText = ClipItem(type: .text, text: "old text")
+        oldText.createdAt = old.createdAt
+        for clip in [fresh, old, oldText] { store.addCaptured(clip) }
+        let board = store.addPinboard(name: "Board")
+        store.saveToPinboard(pinned, boardID: board.id)
+        let shared = image("shared", daysAgo: 8)
+        store.addCaptured(shared)
+        store.saveToPinboard(shared, boardID: board.id)
+        store.applyRetentionPolicy()
+        XCTAssertTrue(store.history.contains { $0.id == old.id })
+
+        XCTAssertEqual(store.oldImages().count, 2)
+        settings.deleteOldImages = true
+        XCTAssertEqual(store.retentionRemovalCount(mode: .timeInterval, limit: 0, days: 0), 2)
+        store.applyRetentionPolicy()
+        XCTAssertEqual(Set(store.history.map(\.id)), Set(clips.map(\.id)).union([fresh.id, oldText.id]))
+        let kept = try XCTUnwrap(store.pinboards.first { $0.id == board.id }).items
+        XCTAssertEqual(kept.count, 2)
+        for clip in kept + [fresh] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(store.imageURL(for: clip)).path))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(store.imageURL(for: old)).path))
+    }
+
     func testShiftArrowStopsAtTheEndsOfTheStrip() {
         let (store, clips) = makeStore()
 
