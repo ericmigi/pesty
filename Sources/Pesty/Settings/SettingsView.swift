@@ -255,6 +255,12 @@ private struct GeneralSettings: View {
                 Text("Skips the five-minute Undo window: deleted clips are removed at once and cannot be recovered. Hold Option while deleting to skip Undo for one deletion, whatever this setting says.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                #if !MAS
+                if PasteImporter.isPasteInstalled {
+                    Button(settings.importingFromPaste ? "Importing…" : "Import Text from Paste…") { importFromPaste() }
+                        .disabled(settings.importingFromPaste)
+                }
+                #endif
                 Button("Clear Clipboard History", role: .destructive) {
                     AppController.shared.requestCollectionDeletion(.history)
                 }
@@ -271,6 +277,44 @@ private struct GeneralSettings: View {
     }
 
     #if !MAS
+    private func importFromPaste() {
+        settings.importingFromPaste = true
+        Task {
+            defer { settings.importingFromPaste = false }
+            let alert = NSAlert()
+            do {
+                let library = try await Task.detached {
+                    guard let database = PasteImporter.databaseURL else { throw CocoaError(.fileNoSuchFile) }
+                    return try PasteImporter.read(database)
+                }.value
+                guard library.clipCount > 0 else {
+                    alert.messageText = String(localized: "Paste has no text clips to import.")
+                    alert.runModal()
+                    return
+                }
+                alert.messageText = String(localized: "Import \(library.clipCount) text clips from Paste?")
+                alert.informativeText = String(localized: "Images and files are left out, and repeated clips are kept once. History will be set to Forever so the imported clips are not removed.")
+                alert.addButton(withTitle: String(localized: "Import"))
+                alert.addButton(withTitle: String(localized: "Cancel"))
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+                settings.historyRetentionMode = .timeInterval
+                settings.historyRetentionDays = 0
+                let added = ClipboardStore.shared.importLibrary(history: library.history, pinboards: library.pinboards)
+                let done = NSAlert()
+                done.messageText = String(localized: "Imported \(added) clips from Paste")
+                if library.failed > 0 {
+                    done.informativeText = String(localized: "\(library.failed) clips could not be read.")
+                }
+                done.runModal()
+            } catch {
+                alert.alertStyle = .warning
+                alert.messageText = String(localized: "Could not import from Paste")
+                alert.informativeText = error.localizedDescription
+                alert.runModal()
+            }
+        }
+    }
+
     private func openAccessibilityPane() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
@@ -392,7 +436,7 @@ private struct HistoryRetentionSettings: View {
                 }
                 .padding(.vertical, 2)
                 if draftDays == 0 {
-                    Text("Forever keeps up to 5,000 clips without an age limit.")
+                    Text("Forever keeps up to 100,000 clips without an age limit.")
                         .font(.caption)
                 }
             }
@@ -428,6 +472,9 @@ private struct HistoryRetentionSettings: View {
                 await refreshStorageSize()
             }
         }
+        // Importing changes the limit too; a stale draft would offer to undo that.
+        .onChange(of: settings.historyRetentionMode) { revert() }
+        .onChange(of: settings.historyRetentionDays) { revert() }
         .alert("Remove \(pendingRemovalCount) Clips?", isPresented: $confirmingChange) {
             Button("Remove \(pendingRemovalCount) Clips", role: .destructive) {
                 if removalCount == pendingRemovalCount {

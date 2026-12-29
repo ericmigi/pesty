@@ -91,7 +91,16 @@ final class SwiftDataStore {
 
     private let base: URL
     private let context: ModelContext
-    private var clips: [StoredClip] = []
+    /// A stored row with what it holds: reading 27,000 clips back through
+    /// SwiftData to compare them would block every save.
+    private struct Row {
+        let model: StoredClip
+        let item: ClipItem
+        let boardID: UUID?
+        let ordinal: Int
+    }
+
+    private var clips: [Row] = []
     private var boards: [StoredBoard] = []
     private var initialized = false
     private(set) var snapshot = Snapshot(history: [], pinboards: [])
@@ -162,11 +171,12 @@ final class SwiftDataStore {
         }
     }
 
-    private static func fetch(_ context: ModelContext) throws -> (snapshot: Snapshot, boards: [StoredBoard], clips: [StoredClip]) {
+    private static func fetch(_ context: ModelContext) throws -> (snapshot: Snapshot, boards: [StoredBoard], clips: [Row]) {
         let boards = try context.fetch(FetchDescriptor<StoredBoard>(sortBy: [SortDescriptor(\.ordinal)]))
         let clips = try context.fetch(FetchDescriptor<StoredClip>(sortBy: [SortDescriptor(\.ordinal)]))
+            .map { Row(model: $0, item: try $0.item(), boardID: $0.boardID, ordinal: $0.ordinal) }
         var groups = [UUID?: [ClipItem]]()
-        for row in clips { groups[row.boardID, default: []].append(try row.item()) }
+        for row in clips { groups[row.boardID, default: []].append(row.item) }
         let history = groups.removeValue(forKey: nil) ?? []
         let pinboards = boards.map {
             Pinboard(id: $0.boardID, name: $0.name, colorHex: $0.colorHex,
@@ -189,9 +199,9 @@ final class SwiftDataStore {
         if initialized && value == snapshot { return }
         defer { if context.hasChanges { context.rollback() } }
         if !initialized { context.insert(LibraryState()) }
-        var pending = Dictionary(grouping: clips) { Key(board: $0.boardID, clip: $0.clipID) }
-        var nextClips: [StoredClip] = []
-        func sync(_ items: [ClipItem], board: UUID?) throws {
+        var pending = Dictionary(grouping: clips) { Key(board: $0.boardID, clip: $0.item.id) }
+        var nextClips: [Row] = []
+        func sync(_ items: [ClipItem], board: UUID?) {
             // History grows at the front. Number from the tail so a new
             // capture normally inserts just one row.
             let offset = board == nil ? -items.count : 0
@@ -199,19 +209,19 @@ final class SwiftDataStore {
                 let key = Key(board: board, clip: item.id)
                 let position = offset + index
                 if let old = pending[key]?.popLast() {
-                    if try old.item() == item {
-                        if old.ordinal != position { old.ordinal = position }
-                        nextClips.append(old)
+                    if old.item == item {
+                        if old.ordinal != position { old.model.ordinal = position }
+                        nextClips.append(Row(model: old.model, item: item, boardID: board, ordinal: position))
                         continue
                     }
-                    context.delete(old)
+                    context.delete(old.model)
                 }
                 let row = StoredClip(item, boardID: board, ordinal: position)
                 context.insert(row)
-                nextClips.append(row)
+                nextClips.append(Row(model: row, item: item, boardID: board, ordinal: position))
             }
         }
-        try sync(value.history, board: nil)
+        sync(value.history, board: nil)
         var remaining = Dictionary(grouping: boards, by: \.boardID)
         var nextBoards: [StoredBoard] = []
         for (index, board) in value.pinboards.enumerated() {
@@ -225,9 +235,9 @@ final class SwiftDataStore {
                 context.insert(row)
                 nextBoards.append(row)
             }
-            try sync(board.items, board: board.id)
+            sync(board.items, board: board.id)
         }
-        for row in pending.values.joined() { context.delete(row) }
+        for row in pending.values.joined() { context.delete(row.model) }
         for row in remaining.values.joined() { context.delete(row) }
         try context.save()
         initialized = true

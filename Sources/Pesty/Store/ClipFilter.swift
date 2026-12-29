@@ -14,6 +14,7 @@ enum ClipFilter {
     /// known about a clip beyond its own fields, already lowercased: the text
     /// in an image, the title of a linked page.
     static func applying(type: ClipKind?, searchText: String, to items: [ClipItem],
+                         index: SearchIndex = SearchIndex(),
                          extraText: (ClipItem) -> String? = { _ in nil }) -> [ClipItem] {
         var result = items
         if let type {
@@ -21,7 +22,8 @@ enum ClipFilter {
         }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else { return result }
-        return result.filter { $0.searchableText.contains(query) || extraText($0)?.contains(query) == true }
+        let bytes = SearchIndex.normalized(query)
+        return result.filter { index.contains(bytes, in: $0) || extraText($0)?.contains(query) == true }
     }
 
     /// Number of clips per kind in one collection. A clip with a branch name

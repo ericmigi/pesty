@@ -29,7 +29,7 @@ enum GitBranch {
     /// The bar asks about every clip whenever it redraws. Keyed by hash, so the
     /// text of a deleted clip is not kept in memory.
     private static let known = OSAllocatedUnfairLock(initialState: [Int: String?]())
-    private static let maximumKnown = 20_000
+    private static let maximumKnown = 100_000
 
     static func name(in item: ClipItem) -> String? {
         switch item.type {

@@ -15,7 +15,8 @@ import Vision
 final class ImageTextIndex {
     static let metadataKey = "image-text"
 
-    private(set) var texts: [String: String]
+    private(set) var texts: [String: String] { didSet { revision += 1 } }
+    @ObservationIgnored private(set) var revision = 0
     /// Search asks for every clip on every keystroke.
     @ObservationIgnored private var lowercased: [String: String]
     @ObservationIgnored private var queue: [(key: String, url: URL)] = []

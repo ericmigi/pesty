@@ -100,7 +100,7 @@
 "Revert" = "还原";
 "No clips will be removed now." = "现在不会移除任何剪贴内容。";
 "Clips to remove now: %lld" = "现在将移除的剪贴内容数量为 %lld";
-"Forever keeps up to 5,000 clips without an age limit." = "永久保留最多 5,000 条剪贴内容，不设时间限制。";
+"Forever keeps up to 100,000 clips without an age limit." = "永久保留最多 100,000 条剪贴内容，不设时间限制。";
 "History changed. Review the new count and apply again." = "历史记录已更改。请核对新的数量，然后重新应用。";
 "Pinboard Color" = "置顶板颜色";
 "Reset Title" = "还原标题";
@@ -306,3 +306,12 @@
 "Saved as new clip" = "已存为新剪贴内容";
 "The image could not be opened." = "无法打开该图像。";
 "Undo (⌘Z)" = "撤销 (⌘Z)";
+"Import Text from Paste…" = "从 Paste 导入文本…";
+"Importing…" = "正在导入…";
+"Import %lld text clips from Paste?" = "从 Paste 导入 %lld 条文本剪贴内容？";
+"Images and files are left out, and repeated clips are kept once. History will be set to Forever so the imported clips are not removed." = "不包含图片和文件，重复内容只保留一条。历史记录将设为“永久”，以免导入的内容被移除。";
+"Import" = "导入";
+"Imported %lld clips from Paste" = "已从 Paste 导入 %lld 条剪贴内容";
+"%lld clips could not be read." = "%lld 条剪贴内容无法读取。";
+"Could not import from Paste" = "无法从 Paste 导入";
+"Paste has no text clips to import." = "Paste 中没有可导入的文本剪贴内容。";

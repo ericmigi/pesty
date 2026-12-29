@@ -198,6 +198,9 @@ final class Settings {
     @ObservationIgnored private let d = UserDefaults.standard
     @ObservationIgnored private var isLoaded = false
 
+    /// Not saved. Kept here because Settings tabs lose their state when switched.
+    var importingFromPaste = false
+
     enum Keys {
         static let historyLimit = "historyLimit"
         static let historyRetentionMode = "historyRetentionMode"

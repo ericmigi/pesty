@@ -116,7 +116,7 @@
 "File not found" = "Datei nicht gefunden";
 "Find…" = "Suchen …";
 "Forever" = "Unbegrenzt";
-"Forever keeps up to 5,000 clips without an age limit." = "„Unbegrenzt“ behält bis zu 5.000 Clips ohne Altersgrenze.";
+"Forever keeps up to 100,000 clips without an age limit." = "„Unbegrenzt“ behält bis zu 100.000 Clips ohne Altersgrenze.";
 "General" = "Allgemein";
 "GitHub" = "GitHub";
 "Give each source app a stable lighter or darker shade of one color." = "Gibt jeder Quell-App einen festen helleren oder dunkleren Ton einer Farbe.";
@@ -299,3 +299,12 @@
 "You can undo this with ⌘Z for the next 5 minutes." = "Du kannst das in den nächsten 5 Minuten mit ⌘Z widerrufen.";
 "You can undo this with ⌘Z for the next 5 minutes. When iCloud sync is on, these clips are also removed from your other devices." = "Du kannst das in den nächsten 5 Minuten mit ⌘Z widerrufen. Bei aktiver iCloud-Synchronisierung werden diese Clips auch von deinen anderen Geräten entfernt.";
 "You will also lose Undo for all recent deletions." = "Auch alle kürzlich gelöschten Clips lassen sich dann nicht mehr wiederherstellen.";
+"Import Text from Paste…" = "Text aus Paste importieren …";
+"Importing…" = "Wird importiert …";
+"Import %lld text clips from Paste?" = "%lld Text-Clips aus Paste importieren?";
+"Images and files are left out, and repeated clips are kept once. History will be set to Forever so the imported clips are not removed." = "Bilder und Dateien werden ausgelassen, mehrfach vorhandene Clips nur einmal übernommen. Der Verlauf wird auf „Unbegrenzt“ gestellt, damit die importierten Clips nicht entfernt werden.";
+"Import" = "Importieren";
+"Imported %lld clips from Paste" = "%lld Clips aus Paste importiert";
+"%lld clips could not be read." = "%lld Clips konnten nicht gelesen werden.";
+"Could not import from Paste" = "Import aus Paste nicht möglich";
+"Paste has no text clips to import." = "Paste enthält keine Text-Clips zum Importieren.";

@@ -30,8 +30,10 @@ enum BarInputMode: Equatable {
 final class ClipboardStore {
     static let shared = ClipboardStore()
 
-    private(set) var history: [ClipItem] = []
-    private(set) var pinboards: [Pinboard] = []
+    private(set) var history: [ClipItem] = [] { didSet { narrowed = nil } }
+    private(set) var pinboards: [Pinboard] = [] { didSet { narrowed = nil } }
+    @ObservationIgnored private let searchIndex = SearchIndex()
+    @ObservationIgnored private var narrowed: (key: NarrowingKey, items: [ClipItem])?
 
     private var undoStack = ClipUndoStack()
     /// True while a deletion can still be undone; drives the bar's Undo button.
@@ -161,6 +163,7 @@ final class ClipboardStore {
         let clips = history + pinboards.flatMap(\.items)
         imageText.retain(Set(clips.compactMap(ImageTextIndex.key(for:))))
         linkPreviews.retain(Set(clips.compactMap(LinkPreviewStore.key(for:))))
+        searchIndex.retain(Set(clips.map(\.id)))
         for item in clips where item.type == .image { readText(in: item) }
     }
 
@@ -203,9 +206,69 @@ final class ClipboardStore {
     /// Types present in the current collection, in canonical order.
     var availableTypes: [ClipKind] { ClipFilter.availableTypes(in: sourceItems) }
 
+    /// Everything a narrowed list depends on besides the clips themselves.
+    private struct NarrowingKey: Equatable {
+        let source: BarSource
+        let type: ClipKind?
+        let query: String
+        let imageText: Int
+        let linkPreviews: Int
+    }
+
+    /// The bar reads this many times per redraw, so a narrowed list is kept
+    /// until something it depends on changes.
     var visibleItems: [ClipItem] {
-        ClipFilter.applying(type: typeFilter, searchText: searchText, to: sourceItems,
+        let items = sourceItems
+        guard typeFilter != nil || !searchText.isEmpty else { return items }
+        // Observation only sees what is read, also when the kept list is used.
+        _ = (pinboards.count, imageText.texts.count, linkPreviews.previews.count, linkPreviews.isEnabled)
+        let key = NarrowingKey(source: source, type: typeFilter, query: searchText,
+                               imageText: imageText.revision, linkPreviews: linkPreviews.revision)
+        if let narrowed, narrowed.key == key { return narrowed.items }
+        var result = narrow(items)
+        if source == .history, hasQuery {
+            result = withPinnedMatches(result)
+        }
+        narrowed = (key, result)
+        return result
+    }
+
+    private var hasQuery: Bool { !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func narrow(_ items: [ClipItem]) -> [ClipItem] {
+        ClipFilter.applying(type: typeFilter, searchText: searchText, to: items, index: searchIndex,
                             extraText: derivedSearchText(for:))
+    }
+
+    /// Searching history also finds what is saved in pinboards. Those clips
+    /// were kept, and often named, on purpose, so they come first and stand in
+    /// for the same content in history.
+    private func withPinnedMatches(_ matches: [ClipItem]) -> [ClipItem] {
+        var ids = Set<UUID>()
+        let pinned = narrow(pinboards.flatMap(\.items)).filter { ids.insert($0.id).inserted }
+        guard !pinned.isEmpty else { return matches }
+        let sizes = Set(pinned.map { $0.text?.utf8.count })
+        return pinned + matches.filter { item in
+            !ids.contains(item.id)
+                && !(sizes.contains(item.text?.utf8.count) && pinned.contains { $0.sameContent(as: item) })
+        }
+    }
+
+    /// Prepares the search text of the whole library in the background, so the
+    /// first search is as quick as the next.
+    func prepareSearch() {
+        let items = history + pinboards.flatMap(\.items)
+        Task { [weak self] in
+            let prepared = await Task.detached(priority: .utility) {
+                let index = SearchIndex()
+                for item in items { _ = index.contains([], in: item) }
+                return index
+            }.value
+            guard let self else { return }
+            searchIndex.merge(prepared)
+            // Clips deleted in the meantime.
+            searchIndex.retain(Set((history + pinboards.flatMap(\.items)).map(\.id)))
+        }
     }
 
     var selectedItem: ClipItem? {
@@ -279,7 +342,34 @@ final class ClipboardStore {
         }
     }
 
-    func applyRetentionPolicy() { trimHistory(); scheduleSave() }
+    /// Merges an imported library in one pass, skipping content already held.
+    /// Returns the number of clips added.
+    @discardableResult
+    func importLibrary(history imported: [ClipItem], pinboards boards: [Pinboard]) -> Int {
+        var added = Set<UUID>()
+        func merge(_ new: [ClipItem], into items: inout [ClipItem]) {
+            var seen = Set(items.map(contentKey))
+            let fresh = new.filter {
+                !Settings.shared.isIgnoringSourceApp($0.sourceBundleID) && seen.insert(contentKey($0)).inserted
+            }
+            items += fresh
+            added.formUnion(fresh.map(\.id))
+        }
+        merge(imported.sorted { $0.createdAt > $1.createdAt }, into: &history)
+        history.sort { $0.createdAt > $1.createdAt }
+        for board in boards {
+            let index = pinboards.firstIndex { $0.name == board.name } ?? pinboards.count
+            if index == pinboards.count { pinboards.append(Pinboard(name: board.name, colorHex: board.colorHex)) }
+            merge(board.items, into: &pinboards[index].items)
+        }
+        trimHistory()
+        selectFirst()
+        saveNow()
+        return history.count { added.contains($0.id) }
+            + pinboards.reduce(0) { $0 + $1.items.count { added.contains($0.id) } }
+    }
+
+    func applyRetentionPolicy() { if trimHistory() { scheduleSave() } }
 
     func retentionRemovalCount(mode: HistoryRetentionMode, limit: Int, days: Int) -> Int {
         switch mode {
@@ -295,7 +385,7 @@ final class ClipboardStore {
         }
     }
 
-    private static let timeRetentionSafetyCap = 5000
+    private static let timeRetentionSafetyCap = 100_000
 
     private static func retentionCutoff(daysAgo days: Int) -> Date? {
         guard days > 0 else { return nil }
@@ -308,7 +398,8 @@ final class ClipboardStore {
         retentionPrunedRecordNames.contains(recordName)
     }
 
-    private func trimHistory() {
+    @discardableResult
+    private func trimHistory() -> Bool {
         var removed: [ClipItem] = []
         switch Settings.shared.historyRetentionMode {
         case .itemCount:
@@ -330,11 +421,12 @@ final class ClipboardStore {
                 history.removeLast(history.count - Self.timeRetentionSafetyCap)
             }
         }
-        guard !removed.isEmpty else { return }
+        guard !removed.isEmpty else { return false }
         for item in removed { deleteImageFile(item) }
         markRetentionPruned(removed)
         reconcileMultiSelection()
         if let sel = selectedID, removed.contains(where: { $0.id == sel }) { selectFirst() }
+        return true
     }
 
     private func markRetentionPruned(_ items: [ClipItem]) {
@@ -363,11 +455,25 @@ final class ClipboardStore {
         // instead of snapping back to the newest clip every time.
         let deletedIndex = visibleItems.firstIndex(where: { ids.contains($0.id) })
         let selectionDeleted = selectedID.map { ids.contains($0) } ?? false
-        let placements: [ClipPlacement]
+        var placements: [ClipPlacement]
         switch source {
         case .history:
-            placements = Self.placements(of: ids, in: history, container: .history)
-            history.removeAll { ids.contains($0.id) }
+            placements = []
+            var remaining = ids
+            // A search in history shows matching pinned clips, ahead of a
+            // history clip with the same id.
+            if hasQuery {
+                for index in pinboards.indices {
+                    let shown = remaining.intersection(narrow(pinboards[index].items).map(\.id))
+                    guard !shown.isEmpty else { continue }
+                    placements += Self.placements(of: shown, in: pinboards[index].items,
+                                                  container: .pinboard(pinboards[index].id))
+                    pinboards[index].items.removeAll { shown.contains($0.id) }
+                    remaining.subtract(shown)
+                }
+            }
+            placements += Self.placements(of: remaining, in: history, container: .history)
+            history.removeAll { remaining.contains($0.id) }
         case .pinboard(let boardID):
             guard let boardIndex = pinboards.firstIndex(where: { $0.id == boardID }) else { return }
             placements = Self.placements(of: ids, in: pinboards[boardIndex].items, container: source)
@@ -601,7 +707,7 @@ final class ClipboardStore {
     func updateTextContent(_ text: String, richTextData: Data? = nil, for item: ClipItem) -> Bool {
         guard [.text, .richText, .link].contains(item.type),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        let type: ClipType = richTextData != nil ? .richText : (isWebLink(text) ? .link : .text)
+        let type: ClipType = richTextData != nil ? .richText : (Self.isWebLink(text) ? .link : .text)
         return updateContent(of: item) { existing in
             var updated = existing
             updated.type = type
@@ -764,7 +870,7 @@ final class ClipboardStore {
         for duplicate in duplicates { deleteImageFile(duplicate) }
     }
 
-    private func isWebLink(_ text: String) -> Bool {
+    nonisolated static func isWebLink(_ text: String) -> Bool {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.contains(" "), !value.contains("\n"),
               let url = URL(string: value),

@@ -44,9 +44,10 @@ It is a faithful, native reimplementation of the Paste experience - built in **S
 - **Crop & redact images** - right-click any image card (or copied image file) and choose **Crop & Redact…** to black out or pixelate sensitive areas and crop the screenshot before sharing or pasting. Save replaces the clip and scrubs the old OCR text, or save as a new copy; original files on disk stay untouched.
 - **Link previews** - optionally show a link's title and picture on its card. Off by default, because it contacts the linked site.
 - **Card titles** - right-click a clip to rename it. Search by its title and use Reset Title to restore the type label. The copied content stays the same.
-- **History limits** - choose a count or age in Settings, check how many clips would be removed, then select Apply. Forever skips age-based deletion and keeps up to 5,000 history clips.
+- **History limits** - choose a count or age in Settings, check how many clips would be removed, then select Apply. Forever skips age-based deletion and keeps up to 100,000 history clips.
+- **Import from Paste** - Settings > Data brings over text clips, links and pinboards from the Paste app on the same Mac. Images and files are left out. (Not in the Mac App Store build.)
 - **iCloud sync** - optionally keep your history and pinboards in sync across your Macs via CloudKit in builds signed with the Pesty iCloud entitlement. Other builds store clips locally.
-- **Instant search** - start typing to filter your whole history.
+- **Instant search** - start typing to filter your whole history, including clips saved in pinboards.
 - **Quick type filters** - a row of one-click chips under the bar narrows the strip to text, rich text, links, images, files, or colors, and composes with search and pinboards (Finder-copied image files appear under File). **Branch** finds Git branch names, also inside copied Git commands and links. `⌘⇧F` cycles them from the keyboard.
 - **Keyboard-first** - arrow keys to move, `return` to paste, `⌘1`–`⌘9` to quick-paste, `⌫` or `⌘⌫` to delete, `esc` to close.
 - **Paste directly** - drops the clip into the app you were using, no manual `⌘V` needed.

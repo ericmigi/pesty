@@ -5,6 +5,10 @@ struct BarView: View {
     @Bindable private var store = ClipboardStore.shared
     @Bindable private var settings = Settings.shared
     @State private var insertionIndex: Int?
+    /// SwiftUI compares every card on each change, so the strip only holds the
+    /// first cards and grows as they are reached.
+    @State private var cardLimit = Self.cardPage
+    private static let cardPage = 200
 
     private var searchIsActive: Bool {
         store.barInputMode == .search || !store.searchText.isEmpty
@@ -219,14 +223,16 @@ struct BarView: View {
     private static let stripStartID = "stripStart"
 
     private var strip: some View {
-        ScrollViewReader { proxy in
+        let items = store.visibleItems
+        return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: Theme.cardSpacing) {
-                    ForEach(Array(store.visibleItems.enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(items.prefix(cardLimit).enumerated()), id: \.element.id) { index, item in
                         ClipCardView(item: item,
                                      index: index,
                                      selected: store.isSelected(item.id))
                             .id(item.id)
+                            .onAppear { if index >= cardLimit - 20, cardLimit < items.count { cardLimit += Self.cardPage } }
                             .transition(.asymmetric(
                                 insertion: .scale(scale: 0.92).combined(with: .opacity),
                                 removal: .opacity))
@@ -235,13 +241,17 @@ struct BarView: View {
                 .padding(.horizontal, Theme.cardStripHorizontalPadding)
                 .padding(.top, 10)
                 .padding(.bottom, 26)
-                .animation(.spring(response: 0.34, dampingFraction: 0.8), value: store.visibleItems.count)
+                .animation(.spring(response: 0.34, dampingFraction: 0.8), value: items.count)
                 .overlay(alignment: .leading) { insertionMarker }
                 .onDrop(of: [.pestyClip],
                         delegate: PinboardStripDrop(store: store, insertionIndex: $insertionIndex))
                 .id(Self.stripStartID)
             }
+            .onChange(of: store.searchText) { _, _ in cardLimit = Self.cardPage }
+            .onChange(of: store.source) { _, _ in cardLimit = Self.cardPage }
+            .onChange(of: store.typeFilter) { _, _ in cardLimit = Self.cardPage }
             .onChange(of: store.barPresentationToken) { _, _ in
+                cardLimit = Self.cardPage
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
@@ -250,13 +260,19 @@ struct BarView: View {
             }
             .onChange(of: store.selectedID) { _, id in
                 guard let id, !store.selectionIsPointerDriven else { return }
+                if let index = store.visibleItems.firstIndex(where: { $0.id == id }), index >= cardLimit {
+                    cardLimit = index + Self.cardPage
+                    // The card only exists after the next update.
+                    Task { if store.selectedID == id { scrollToSelected(id, proxy: proxy) } }
+                    return
+                }
                 scrollToSelected(id, proxy: proxy)
             }
             .onChange(of: settings.selectedClipPosition) { _, _ in
                 guard let id = store.selectedID else { return }
                 scrollToSelected(id, proxy: proxy)
             }
-            .overlay { if store.visibleItems.isEmpty { emptyState } }
+            .overlay { if items.isEmpty { emptyState } }
         }
         .frame(maxHeight: .infinity)
     }

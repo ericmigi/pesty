@@ -66,8 +66,9 @@ final class LinkPreviewStore {
     static let metadataKey = "link-previews"
     nonisolated private static let maxPixels = 640
 
-    private(set) var previews: [String: LinkPreview]
-    private(set) var isEnabled = false
+    private(set) var previews: [String: LinkPreview] { didSet { revision += 1 } }
+    private(set) var isEnabled = false { didSet { revision += 1 } }
+    @ObservationIgnored private(set) var revision = 0
     /// Being fetched, or failed this session.
     @ObservationIgnored private var attempted: Set<String> = []
     @ObservationIgnored private let directory: URL

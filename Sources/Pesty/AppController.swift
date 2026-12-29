@@ -67,6 +67,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         #endif
         monitor.start()
         store.updateDerivedContent()
+        store.prepareSearch()
 
         HotKeyCenter.shared.onTrigger = { [weak self] in self?.toggleBar() }
         HotKeyCenter.shared.start()
