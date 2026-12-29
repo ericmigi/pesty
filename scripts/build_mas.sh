@@ -25,6 +25,8 @@ cp "$BIN" "$APP/Contents/MacOS/Pesty"
 cp packaging/Pesty.icns "$APP/Contents/Resources/Pesty.icns"
 cp -R packaging/Resources/*.lproj "$APP/Contents/Resources/"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" packaging/Info.plist > "$APP/Contents/Info.plist"
+# Pairing links belong to the device sync this build leaves out.
+plutil -remove CFBundleURLTypes "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
 

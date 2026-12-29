@@ -79,6 +79,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if CloudSyncService.available && Settings.shared.cloudKitSync {
             CloudSyncService.shared.start()
         }
+        #if !MAS
+        DeviceSync.shared.start()
+        #endif
 
         if CommandLine.arguments.contains("--demo") {
             store.seedDemo()
@@ -96,8 +99,27 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    #if !MAS
+    /// A pairing link. Any website can open one, and it decides where new
+    /// clips are sent, so it always asks.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let pairing = urls.lazy.compactMap(SyncPairing.init).first else { return }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Sync new clips through \(pairing.url.absoluteString)?")
+        alert.informativeText = String(localized: "Everything you copy from now on is encrypted and sent to this server, and any device with this link can read it. Continue only if you made this link yourself.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Sync"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        do { try DeviceSync.shared.pair(pairing) } catch { NSApp.presentError(error) }
+    }
+    #endif
+
     @objc private func appActivated(_ note: Notification) {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+        // File a copy made just before the switch, while the app it came from
+        // is still known and before the bridge rewrites the clipboard.
+        monitor.poll()
         if app.bundleIdentifier != Bundle.main.bundleIdentifier {
             lastActiveApp = app
         }
@@ -363,6 +385,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard store.searchText != text else { return }
         store.searchText = text
         store.selectFirst()
+    }
+
+    /// Keeps the query but gives the keyboard to the cards.
+    func focusBarCards() {
+        barController?.resignSearch()
     }
 
     func clearBarSearch() {

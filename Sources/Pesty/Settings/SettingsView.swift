@@ -1,4 +1,5 @@
 import Combine
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 import AppKit
 import Combine
@@ -117,6 +118,19 @@ private struct GeneralSettings: View {
     private let poll = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     #endif
 
+    #if !MAS
+    private static func qrCode(_ text: String) -> NSImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        guard let image = filter.outputImage else { return nil }
+        // The generator leaves one module of margin; scanners want four.
+        let page = image.extent.insetBy(dx: -3, dy: -3)
+        let padded = image.composited(over: CIImage(color: .white).cropped(to: page))
+        guard let result = CIContext().createCGImage(padded, from: page) else { return nil }
+        return NSImage(cgImage: result, size: page.size)
+    }
+    #endif
+
     var body: some View {
         Form {
             Section("Activation") {
@@ -221,6 +235,22 @@ private struct GeneralSettings: View {
             }
 
             #if !MAS
+            if let pairing = DeviceSync.shared.pairing {
+                Section("iPad and Android") {
+                    LabeledContent(pairing.url.host ?? "", value: DeviceSync.shared.status)
+                    DisclosureGroup("Show pairing code") {
+                        if let code = Self.qrCode(pairing.link.absoluteString) {
+                            Image(nsImage: code).interpolation(.none).resizable()
+                                .frame(width: 220, height: 220).frame(maxWidth: .infinity)
+                                .accessibilityLabel("Pairing code")
+                        }
+                        Text("Scan it with the camera of the other device. It holds the key to your synced clips, so keep it out of screenshots.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button("Stop Syncing") { DeviceSync.shared.unpair() }
+                }
+            }
+
             Section("Permissions") {
                 HStack(spacing: 10) {
                     Image(systemName: accessibilityGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")

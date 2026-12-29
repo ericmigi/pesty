@@ -1,0 +1,70 @@
+# Generate the project with `xcodegen`, see ../server/README.md.
+name: PestyMobile
+options:
+  bundleIdPrefix: com.ericmigi
+  deploymentTarget: { iOS: "17.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Pesty:
+    type: application
+    platform: iOS
+    sources: [App, Shared, ../Sources/Pesty/Sync/SyncProtocol.swift]
+    dependencies: [{ target: PestyShare }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ericmigi.pesty
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    entitlements: &entitlements
+      path: Pesty.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)com.ericmigi.pesty.shared]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Pesty
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes: [{ CFBundleURLName: com.ericmigi.pesty.pair, CFBundleURLSchemes: [pesty] }]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+  PestyShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared, ../Sources/Pesty/Sync/SyncProtocol.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ericmigi.pesty.share
+        TARGETED_DEVICE_FAMILY: "1,2"
+    entitlements: *entitlements
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Pesty
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+  PestyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Pesty }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  Pesty:
+    build: { targets: { Pesty: all } }
+    test: { targets: [PestyTests] }

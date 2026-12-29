@@ -311,3 +311,13 @@
 "Delete images after a week" = "Bilder nach einer Woche löschen";
 "Delete images older than a week?" = "Bilder löschen, die älter als eine Woche sind?";
 "They are removed from history now, and there is no undo. Pinned images are kept." = "Sie werden jetzt aus dem Verlauf entfernt; das lässt sich nicht widerrufen. Angeheftete Bilder bleiben erhalten.";
+"Connecting…" = "Verbindung wird hergestellt…";
+"The sync server does not accept this pairing link" = "Der Sync-Server akzeptiert diesen Kopplungslink nicht";
+"Sync server not reachable. Trying again…" = "Sync-Server nicht erreichbar. Neuer Versuch…";
+"Sync new clips through %@?" = "Neue Clips über %@ synchronisieren?";
+"Everything you copy from now on is encrypted and sent to this server, and any device with this link can read it. Continue only if you made this link yourself." = "Alles, was du ab jetzt kopierst, wird verschlüsselt an diesen Server gesendet, und jedes Gerät mit diesem Link kann es lesen. Fahre nur fort, wenn du den Link selbst erstellt hast.";
+"iPad and Android" = "iPad und Android";
+"Show pairing code" = "Kopplungscode anzeigen";
+"Pairing code" = "Kopplungscode";
+"Scan it with the camera of the other device. It holds the key to your synced clips, so keep it out of screenshots." = "Scanne ihn mit der Kamera des anderen Geräts. Er enthält den Schlüssel zu deinen synchronisierten Clips, also gehört er in keinen Screenshot.";
+"Stop Syncing" = "Synchronisierung beenden";

@@ -47,6 +47,7 @@ It is a faithful, native reimplementation of the Paste experience - built in **S
 - **History limits** - choose a count or age in Settings, check how many clips would be removed, then select Apply. Forever skips age-based deletion and keeps up to 100,000 history clips. **Delete images after a week** drops image clips sooner and keeps pinned ones.
 - **Import from Paste** - Settings > Data brings over text clips, links and pinboards from the Paste app on the same Mac. Images and files are left out. (Not in the Mac App Store build.)
 - **iCloud sync** - optionally keep your history and pinboards in sync across your Macs via CloudKit in builds signed with the Pesty iCloud entitlement. Other builds store clips locally.
+- **iPad, iPhone and Android** - companion apps that share new clips through a small server you run yourself, encrypted end to end. See [server/README.md](server/README.md). (Not in the Mac App Store build.)
 - **Instant search** - start typing to filter your whole history, including clips saved in pinboards.
 - **Quick type filters** - a row of one-click chips under the bar narrows the strip to text, rich text, links, images, files, or colors, and composes with search and pinboards (Finder-copied image files appear under File). **Branch** finds Git branch names, also inside copied Git commands and links. `⌘⇧F` cycles them from the keyboard.
 - **Keyboard-first** - arrow keys to move, `return` to paste, `⌘1`–`⌘9` to quick-paste, `⌫` or `⌘⌫` to delete, `esc` to close.
@@ -157,7 +158,7 @@ Pesty reimplements the parts of Paste people use every day - the slide-up strip,
 
 **Is Pesty a good clipboard manager for Mac?** It keeps a searchable history of everything you copy (text, links, images, files, colors) and pastes it back with a keystroke - with pinboards and a color-coded strip.
 
-**Does it keep my clipboard private?** Yes. Everything stays on your Mac - no servers, no analytics - and password-manager clips are ignored. The exceptions are yours to turn on: iCloud sync, and link previews, which load the title and picture of copied links from their websites.
+**Does it keep my clipboard private?** Yes. Everything stays on your Mac - no servers, no analytics - and password-manager clips are ignored. The exceptions are yours to turn on: iCloud sync, sync with your iPad or Android device through your own server (encrypted end to end), and link previews, which load the title and picture of copied links from their websites.
 
 **What macOS does it need?** macOS 14 (Sonoma) or later, on Apple Silicon or Intel.
 

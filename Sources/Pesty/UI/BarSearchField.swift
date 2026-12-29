@@ -113,6 +113,13 @@ struct NativeBarSearchField: NSViewRepresentable {
             parent.text = field.stringValue
         }
 
+        /// Hands the keyboard to the cards, so Space previews the selected one.
+        /// Typing anything else brings the search field back.
+        private func moveSelection(_ delta: Int) {
+            parent.bridge.resign()
+            parent.onMoveSelection(delta)
+        }
+
         func control(_ control: NSControl,
                      textView: NSTextView,
                      doCommandBy commandSelector: Selector) -> Bool {
@@ -133,21 +140,21 @@ struct NativeBarSearchField: NSViewRepresentable {
             let caret = textView.selectedRange()
             let length = (textView.string as NSString).length
             if commandSelector == #selector(NSResponder.moveUp(_:)) {
-                parent.onMoveSelection(-1)
+                moveSelection(-1)
                 return true
             }
             if commandSelector == #selector(NSResponder.moveDown(_:)) {
-                parent.onMoveSelection(1)
+                moveSelection(1)
                 return true
             }
             if commandSelector == #selector(NSResponder.moveLeft(_:)),
                caret.length == 0, caret.location == 0 {
-                parent.onMoveSelection(-1)
+                moveSelection(-1)
                 return true
             }
             if commandSelector == #selector(NSResponder.moveRight(_:)),
                caret.length == 0, caret.location == length {
-                parent.onMoveSelection(1)
+                moveSelection(1)
                 return true
             }
             return false

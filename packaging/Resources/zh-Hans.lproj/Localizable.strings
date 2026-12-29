@@ -318,3 +318,13 @@
 "Delete images after a week" = "一周后删除图片";
 "Delete images older than a week?" = "删除超过一周的图片？";
 "They are removed from history now, and there is no undo. Pinned images are kept." = "这些图片将立即从历史记录中移除，且无法撤销。已固定的图片会保留。";
+"Connecting…" = "正在连接…";
+"The sync server does not accept this pairing link" = "同步服务器不接受此配对链接";
+"Sync server not reachable. Trying again…" = "无法连接同步服务器。正在重试…";
+"Sync new clips through %@?" = "通过 %@ 同步新剪贴？";
+"Everything you copy from now on is encrypted and sent to this server, and any device with this link can read it. Continue only if you made this link yourself." = "从现在起，你拷贝的所有内容都会加密发送到此服务器，拥有此链接的任何设备都能读取。仅当此链接由你自己创建时才继续。";
+"iPad and Android" = "iPad 与 Android";
+"Show pairing code" = "显示配对码";
+"Pairing code" = "配对码";
+"Scan it with the camera of the other device. It holds the key to your synced clips, so keep it out of screenshots." = "用另一台设备的相机扫描。它包含已同步剪贴的密钥，请勿截图。";
+"Stop Syncing" = "停止同步";

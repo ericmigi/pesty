@@ -114,7 +114,8 @@ final class TerminalPasteBridge {
     }
 
     static func pngData(from data: [(NSPasteboard.PasteboardType, Data)]) -> Data? {
-        if let png = data.first(where: { $0.0 == .png })?.1 { return png }
+        // Empty while the app that made the copy is still writing it.
+        if let png = data.first(where: { $0.0 == .png })?.1 { return png.isEmpty ? nil : png }
         guard let tiff = data.first(where: { $0.0 == .tiff })?.1,
               let rep = NSBitmapImageRep(data: tiff) else { return nil }
         return rep.representation(using: .png, properties: [:])

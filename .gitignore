@@ -16,3 +16,10 @@ packaging/Pesty.iconset/
 
 packaging/*.pkg
 packaging/*.provisionprofile
+ios/App/Info.plist
+ios/Share/Info.plist
+ios/*.entitlements
+server/__pycache__/
+android/.gradle/
+android/**/build/
+android/local.properties

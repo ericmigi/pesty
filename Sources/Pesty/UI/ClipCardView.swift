@@ -49,9 +49,9 @@ struct ClipCardView: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .modifier(ClipCardInteractions(
-            select: { store.select(item.id) },
-            extendSelection: { store.extendSelection(to: item.id) },
-            toggleSelection: { store.toggleSelection(item.id) },
+            select: { AppController.shared.focusBarCards(); store.select(item.id) },
+            extendSelection: { AppController.shared.focusBarCards(); store.extendSelection(to: item.id) },
+            toggleSelection: { AppController.shared.focusBarCards(); store.toggleSelection(item.id) },
             paste: { plain in AppController.shared.pasteItem(item, format: plain ? .plainText : .original) }))
         .onDrag { BarDrag.shared.begin(item, in: store) }
         .contextMenu { menu }

@@ -25,8 +25,14 @@ All notable changes to Pesty are documented here. The format is based on
 - Link previews with a page's title and picture. Off by default; links that
   look private and local addresses are never opened.
 - German.
+- iPad, iPhone and Android apps that share new clips with the Mac through your
+  own server, encrypted end to end. See `server/README.md`.
 
 ### Fixed
+- After a search, Space previews the clip reached with the arrow keys or a click
+  instead of adding a space to the query. Typing goes back to the search.
+- Images copied in Chrome are no longer missed. Chrome announces a copy before
+  its data is ready, so Pesty now looks again.
 - The Paste Bar opens over full-screen apps again. After a while it could stay
   tied to a single desktop, so the shortcut seemed to do nothing.
 
