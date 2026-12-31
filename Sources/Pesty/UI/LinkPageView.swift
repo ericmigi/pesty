@@ -66,7 +66,7 @@ private struct WebPage: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
             let isMainFrame = action.targetFrame?.isMainFrame ?? true
-            let allowed = action.request.url.map { LinkPreviewPolicy.allowsNavigation(to: $0, isMainFrame: isMainFrame) }
+            let allowed = action.request.url.map { LinkPreviewPolicy.allowsNavigation(to: $0, from: page.url, isMainFrame: isMainFrame) }
             decisionHandler(allowed == true ? .allow : .cancel)
         }
 

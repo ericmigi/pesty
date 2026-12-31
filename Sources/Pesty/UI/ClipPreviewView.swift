@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ClipPreviewView: View {
     let item: ClipItem
+    /// A link that looks private, once the user asked for its page.
+    @State private var requested: URL?
 
     private var store: ClipboardStore { ClipboardStore.shared }
 
@@ -29,7 +31,7 @@ struct ClipPreviewView: View {
                 // A picture is scaled to the window; only text needs to scroll.
                 preview
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else if let url = LinkPreviewPolicy.url(for: item) {
+            } else if let url = LinkPreviewPolicy.url(for: item) ?? requestedURL {
                 Text(url.absoluteString)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -41,10 +43,23 @@ struct ClipPreviewView: View {
                     preview
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
+                if let url = LinkPreviewPolicy.urlOnRequest(for: item) {
+                    HStack {
+                        Text("This link looks private, so its page was not loaded.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Load Page") { requested = url }
+                    }
+                }
             }
         }
         .padding(20)
         .frame(minWidth: 400, minHeight: 260)
+    }
+
+    private var requestedURL: URL? {
+        requested == LinkPreviewPolicy.urlOnRequest(for: item) ? requested : nil
     }
 
     @ViewBuilder

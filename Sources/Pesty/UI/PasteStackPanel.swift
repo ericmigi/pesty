@@ -1,6 +1,11 @@
 import AppKit
 import SwiftUI
 
+/// A window that is never key would otherwise swallow the first click.
+final class ClickThroughHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 /// The list of what is still to be pasted, in the corner of the screen. It
 /// never takes the keyboard, so copying and pasting go on in the other app.
 @MainActor
@@ -8,11 +13,6 @@ final class PasteStackPanelController {
     private final class StackPanel: NSPanel {
         override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
-    }
-
-    /// A window that is never key would otherwise swallow the first click.
-    private final class ClickThroughHostingView<Content: View>: NSHostingView<Content> {
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
 
     static let size = NSSize(width: 290, height: 430)

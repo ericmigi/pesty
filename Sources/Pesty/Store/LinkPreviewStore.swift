@@ -33,6 +33,20 @@ enum LinkPreviewPolicy {
         return url
     }
 
+    /// The page of any web link, for when the user asks for it. Public sites
+    /// are asked for their secure address, since macOS refuses the other one.
+    static func urlOnRequest(for item: ClipItem) -> URL? {
+        guard item.type == .link,
+              let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              var parts = URLComponents(string: text), let host = parts.host?.lowercased(), !host.isEmpty,
+              let scheme = parts.scheme?.lowercased(), ["https", "http"].contains(scheme) else { return nil }
+        if scheme == "http", isPublic(host), parts.port == nil || parts.port == 80 {
+            parts.scheme = "https"
+            parts.port = nil
+        }
+        return parts.url
+    }
+
     static func allows(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https",
               url.user == nil, url.password == nil, url.port == nil || url.port == 443,
@@ -49,9 +63,12 @@ enum LinkPreviewPolicy {
     }
 
     /// Where a page that was opened may go on to. It may not reach into the
-    /// local network or open other apps.
-    static func allowsNavigation(to url: URL, isMainFrame: Bool) -> Bool {
-        switch url.scheme?.lowercased() {
+    /// local network, unless the user opened that very server, or open other apps.
+    static func allowsNavigation(to url: URL, from opened: URL, isMainFrame: Bool) -> Bool {
+        let scheme = url.scheme?.lowercased(), openedScheme = opened.scheme?.lowercased()
+        if let host = url.host?.lowercased(), !host.isEmpty, host == opened.host?.lowercased(),
+           scheme == openedScheme ? url.port == opened.port : scheme == "https" && openedScheme == "http" { return true }
+        return switch scheme {
         case "https": isPublic(url.host?.lowercased() ?? "")
         case "about": true
         case "blob", "data": !isMainFrame

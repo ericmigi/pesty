@@ -143,7 +143,7 @@
 "Launch at login" = "Bei der Anmeldung starten";
 "Limit history by" = "Verlauf begrenzen nach";
 "Link" = "Link";
-"Loads the title and picture of copied links from the internet when their card is on screen, so those websites can see your request. Links that look private, such as sign-in links and local addresses, are never opened. Turning this off deletes the previews. Opening the preview of a link always loads its page." = "Lädt Titel und Bild kopierter Links aus dem Internet, sobald ihre Karte zu sehen ist. Die Websites sehen diesen Aufruf. Links, die privat aussehen, etwa Anmeldelinks und lokale Adressen, werden nie geöffnet. Beim Ausschalten werden die Vorschauen gelöscht. Wer die Vorschau eines Links öffnet, lädt immer dessen Seite.";
+"Loads the title and picture of copied links from the internet when their card is on screen, so those websites can see your request. Links that look private, such as sign-in links and local addresses, are only opened when you ask for it. Turning this off deletes the previews. Opening the preview of any other link loads its page." = "Lädt Titel und Bild kopierter Links aus dem Internet, sobald ihre Karte zu sehen ist. Die Websites sehen diesen Aufruf. Links, die privat aussehen, etwa Anmeldelinks und lokale Adressen, werden nur auf deinen Wunsch geöffnet. Beim Ausschalten werden die Vorschauen gelöscht. Die Vorschau aller anderen Links lädt deren Seite.";
 "Match each clip to its source app’s familiar card color." = "Gibt jedem Clip die vertraute Kartenfarbe seiner Quell-App.";
 "Minimize" = "Im Dock ablegen";
 "MIT Licensed · Made with SwiftUI" = "MIT-Lizenz · Entwickelt mit SwiftUI";
@@ -321,3 +321,5 @@
 "Pairing code" = "Kopplungscode";
 "Scan it with the camera of the other device. It holds the key to your synced clips, so keep it out of screenshots." = "Scanne ihn mit der Kamera des anderen Geräts. Er enthält den Schlüssel zu deinen synchronisierten Clips, also gehört er in keinen Screenshot.";
 "Stop Syncing" = "Synchronisierung beenden";
+"This link looks private, so its page was not loaded." = "Dieser Link sieht privat aus, deshalb wurde seine Seite nicht geladen.";
+"Load Page" = "Seite laden";

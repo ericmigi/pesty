@@ -269,7 +269,7 @@
 "End Paste Stack (⌘⇧C)" = "结束粘贴堆栈 (⌘⇧C)";
 "Grant Accessibility in System Settings to use the Paste Stack." = "请在系统设置中授予辅助功能权限以使用粘贴堆栈";
 "Images and Links" = "图片和链接";
-"Loads the title and picture of copied links from the internet when their card is on screen, so those websites can see your request. Links that look private, such as sign-in links and local addresses, are never opened. Turning this off deletes the previews. Opening the preview of a link always loads its page." = "当链接卡片显示在屏幕上时，从互联网加载其标题和图片，因此相应网站会看到你的请求。看起来涉及隐私的链接（例如登录链接和本地地址）绝不会被打开。关闭此选项会删除已有预览。打开链接的预览时始终会加载其网页。";
+"Loads the title and picture of copied links from the internet when their card is on screen, so those websites can see your request. Links that look private, such as sign-in links and local addresses, are only opened when you ask for it. Turning this off deletes the previews. Opening the preview of any other link loads its page." = "当链接卡片显示在屏幕上时，从互联网加载其标题和图片，因此相应网站会看到你的请求。看起来涉及隐私的链接（例如登录链接和本地地址）只有在你要求时才会打开。关闭此选项会删除已有预览。打开其他链接的预览时会加载其网页。";
 "Nothing Selected" = "未选择任何内容";
 "Paste Stack" = "粘贴堆栈";
 "Pasted next" = "下一个粘贴";
@@ -328,3 +328,5 @@
 "Pairing code" = "配对码";
 "Scan it with the camera of the other device. It holds the key to your synced clips, so keep it out of screenshots." = "用另一台设备的相机扫描。它包含已同步剪贴的密钥，请勿截图。";
 "Stop Syncing" = "停止同步";
+"This link looks private, so its page was not loaded." = "此链接看起来涉及隐私，因此未加载其网页。";
+"Load Page" = "加载网页";

@@ -42,7 +42,8 @@ final class LinkPreviewTests: XCTestCase {
 
     func testAnOpenedPageCannotLeaveTheWeb() throws {
         func goes(_ string: String, isMainFrame: Bool = true) throws -> Bool {
-            LinkPreviewPolicy.allowsNavigation(to: try XCTUnwrap(URL(string: string)), isMainFrame: isMainFrame)
+            LinkPreviewPolicy.allowsNavigation(to: try XCTUnwrap(URL(string: string)),
+                                               from: URL(string: "https://opened.example.com/")!, isMainFrame: isMainFrame)
         }
         XCTAssertTrue(try goes("https://accounts.example.com/login"))
         XCTAssertTrue(try goes("about:blank"))
@@ -51,6 +52,29 @@ final class LinkPreviewTests: XCTestCase {
                      "file:///etc/hosts", "zoommtg://join", "https://localhost/"] {
             XCTAssertFalse(try goes(link), link)
         }
+    }
+
+    func testPrivateLookingLinksLoadOnlyOnRequest() throws {
+        func requested(_ text: String) -> String? {
+            LinkPreviewPolicy.urlOnRequest(for: ClipItem(type: .link, text: text))?.absoluteString
+        }
+        let document = "https://docs.example.com/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"
+        XCTAssertNil(LinkPreviewPolicy.url(for: ClipItem(type: .link, text: document)))
+        XCTAssertEqual(requested(document), document)
+        XCTAssertEqual(requested("http://example.com/a?b=1"), "https://example.com/a?b=1")
+        XCTAssertEqual(requested("http://nas.local:8080/"), "http://nas.local:8080/")
+        XCTAssertEqual(requested("https://example.com:80/"), "https://example.com:80/")
+        XCTAssertNil(requested("mailto:a@example.com"))
+        XCTAssertNil(requested("file:///etc/hosts"))
+
+        func goes(_ link: String, from opened: String) -> Bool {
+            LinkPreviewPolicy.allowsNavigation(to: URL(string: link)!, from: URL(string: opened)!, isMainFrame: true)
+        }
+        XCTAssertTrue(goes("http://nas.local:8080/login", from: "http://NAS.local:8080/"))
+        XCTAssertTrue(goes("https://nas.local/", from: "http://nas.local/"))
+        XCTAssertFalse(goes("http://nas.local/", from: "https://nas.local/"))
+        XCTAssertFalse(goes("http://nas.local:9222/", from: "http://nas.local:8080/"))
+        XCTAssertFalse(goes("http://router.local/", from: "http://nas.local/"))
     }
 
     private func makeStore(_ previews: [String: LinkPreview]) throws -> (LinkPreviewStore, URL, () -> [String: LinkPreview]) {

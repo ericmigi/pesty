@@ -36,7 +36,7 @@ final class QuickPreviewController {
         self.panel = panel
         panel.level = bar.level
         panel.setFrame(Self.frame(above: bar.frame, in: screen.visibleFrame), display: true)
-        panel.contentView = NSHostingView(rootView: QuickPreviewView())
+        panel.contentView = ClickThroughHostingView(rootView: QuickPreviewView())
         panel.rejoinAllSpaces()
         panel.orderFrontRegardless()
     }

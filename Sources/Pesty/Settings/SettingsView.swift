@@ -50,7 +50,7 @@ private struct PrivacySettings: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("Show link previews", isOn: $settings.showLinkPreviews)
-                Text("Loads the title and picture of copied links from the internet when their card is on screen, so those websites can see your request. Links that look private, such as sign-in links and local addresses, are never opened. Turning this off deletes the previews. Opening the preview of a link always loads its page.")
+                Text("Loads the title and picture of copied links from the internet when their card is on screen, so those websites can see your request. Links that look private, such as sign-in links and local addresses, are only opened when you ask for it. Turning this off deletes the previews. Opening the preview of any other link loads its page.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
