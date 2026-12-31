@@ -1,5 +1,5 @@
-import hashlib, json, os, tempfile, threading, time, unittest, urllib.error, urllib.request
-from pesty_sync import make_server
+import hashlib, http.client, json, os, ssl, subprocess, tempfile, threading, time, unittest, urllib.error, urllib.request
+from pesty_sync import make_lan_server, make_server
 
 A, B = "A" * 8 + "-AAAA-AAAA-AAAA-" + "A" * 12, "B" * 8 + "-BBBB-BBBB-BBBB-" + "B" * 12
 
@@ -49,6 +49,29 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.call("PUT", f"/r/{A}", b""), 413)
         self.assertEqual(self.call("GET", "/changes?since=x"), 400)
         self.assertEqual(self.call("GET", f"/changes?since={1 << 63}"), 400)
+
+    def test_lan_server_shows_its_certificate(self):
+        cert, key = os.path.join(self.dir.name, "cert"), os.path.join(self.dir.name, "key")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=sync.example", "-addext",
+                        "subjectAltName=DNS:sync.example", "-keyout", key, "-out", cert], check=True, capture_output=True)
+        lan = make_lan_server(self.server, cert, key, ("127.0.0.1", 0))
+        threading.Thread(target=lan.serve_forever, daemon=True).start()
+        self.addCleanup(lan.server_close)
+        self.addCleanup(lan.shutdown)
+        self.call("PUT", f"/r/{A}", b"one")
+        trusted = ssl.create_default_context(cafile=cert)
+
+        def status(name, token):
+            connection = http.client.HTTPSConnection("127.0.0.1", lan.server_port, timeout=5)
+            raw = connection._create_connection(("127.0.0.1", lan.server_port), 5)
+            with trusted.wrap_socket(raw, server_hostname=name) as connection.sock:
+                connection.request("GET", f"/r/{A}", headers={"Authorization": f"Bearer {token}"})
+                return connection.getresponse().status
+
+        self.assertEqual(status("sync.example", "secret"), 200)
+        self.assertEqual(status("sync.example", "wrong"), 401)
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            status("other.example", "secret")
 
 
 if __name__ == "__main__":

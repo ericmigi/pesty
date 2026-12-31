@@ -23,11 +23,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -137,7 +139,10 @@ private fun LibraryScreen(library: ClipLibrary) {
     val boards = remember(entries) { entries.mapNotNull { it.clip.board }.distinctBy { it.id }.sortedBy { it.name } }
     // Once its last clip is gone a pinboard has no chip to leave it by.
     val chosen = boardId.takeIf { id -> boards.any { it.id == id } }
+    val grid = rememberLazyGridState()
     val shown = remember(entries, query, chosen) {
+        // The grid would keep its first card in place, with new clips out of sight above it.
+        Snapshot.withoutReadObservation { if (!grid.canScrollBackward) grid.requestScrollToItem(0) }
         val words = query.split(" ").filter { it.isNotEmpty() }
         entries.filter { (_, clip) ->
             (chosen == null || clip.board?.id == chosen) && words.all { word ->
@@ -184,7 +189,7 @@ private fun LibraryScreen(library: ClipLibrary) {
                 Modifier.fillMaxWidth().padding(48.dp), textAlign = TextAlign.Center,
             )
             LazyVerticalGrid(
-                GridCells.Adaptive(165.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
+                GridCells.Adaptive(165.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { items(shown, { it.id }) { ClipCard(it, library) } }
         }
@@ -237,10 +242,10 @@ private fun copy(context: android.content.Context, entry: Entry, library: ClipLi
     val data = if (clip.type == "image") {
         val file = library.image(entry.id)
         if (!file.exists()) return
-        ClipData(ClipDescription("Image", arrayOf(imageType(file))), ClipData.Item(imageUri(context, file)))
+        ClipData(ClipDescription(OWN_LABEL, arrayOf(imageType(file))), ClipData.Item(imageUri(context, file)))
     } else {
         val text = clip.text ?: clip.color.orEmpty()
-        if (clip.html != null) ClipData.newHtmlText("Clip", text, clip.html) else ClipData.newPlainText("Clip", text)
+        if (clip.html != null) ClipData.newHtmlText(OWN_LABEL, text, clip.html) else ClipData.newPlainText(OWN_LABEL, text)
     }
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(data)
     // Android 13 and later show the copy themselves.

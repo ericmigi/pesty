@@ -26,6 +26,11 @@ systemctl enable --now pesty-sync
 tailscale serve --bg 8787
 ```
 
+To sync at home without Tailscale as well, copy `setup_lan.sh` to the server and
+run it with the name of its network interface, such as `eth0`. The apps try the
+address in the link first, then `https://<first part of the host name>.local:8443`
+on the network they are in. They accept only the certificate of the paired host.
+
 Anyone with the link can read and delete all synced clips. To revoke a lost
 device, create a new link, replace the hash, delete
 `/var/lib/pesty-sync/records.db*`, restart the service, and pair again.
@@ -43,6 +48,13 @@ device, create a new link, replace the hash, delete
 iOS and Android do not let apps watch the clipboard in the background. New clips
 from the Mac show up when the app is open; to send one, use the paste button
 ("Save clipboard" on Android) or share to Pesty from any app.
+
+On Android 12 and later, adb's shell user may watch it. `android/watch.sh <adb serial>`
+lends Pesty that permission until the phone restarts or Pesty is updated or
+force-stopped; run it again then. Every copy is then sent at once, also while
+Pesty is closed. Copies that password managers mark as sensitive are left out.
+Pesty stays in memory for this, but does nothing between copies: no polling, no
+wake locks, no connection.
 
 ## Tests
 

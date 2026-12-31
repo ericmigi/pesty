@@ -17,6 +17,7 @@ class SyncProtocolTest {
 
     @Test fun recordFormatMatchesTheOtherApps() {
         assertEquals("a5b70e8ce7e7b6a7b2820103778e03da8954637a50fa66f434c4266bef588e2a", pairing.token)
+        assertEquals("https://sync.local:8443", pairing.lanUrl)
         val json = """{"created":1,"text":"é","type":"text"}""".toByteArray()
         val blob = pairing.seal(json, byteArrayOf(1, 2, 3), id, ByteArray(12) { it.toByte() })
         assertEquals(vector, Base64.getEncoder().encodeToString(blob))

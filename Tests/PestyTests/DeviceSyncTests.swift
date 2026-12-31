@@ -12,6 +12,7 @@ final class DeviceSyncTests: XCTestCase {
     func testRecordFormatMatchesTheOtherApps() throws {
         let pairing = try XCTUnwrap(SyncPairing(link: XCTUnwrap(URL(string: link))))
         XCTAssertEqual(pairing.link.absoluteString, link)
+        XCTAssertEqual(pairing.lanURL?.absoluteString, "https://sync.local:8443")
         XCTAssertEqual(pairing.token, "a5b70e8ce7e7b6a7b2820103778e03da8954637a50fa66f434c4266bef588e2a")
         let id = "00000000-0000-0000-0000-000000000001"
         let json = Data(#"{"created":1,"text":"é","type":"text"}"#.utf8)
@@ -23,6 +24,31 @@ final class DeviceSyncTests: XCTestCase {
         XCTAssertEqual(opened.image, Data([1, 2, 3]))
         XCTAssertThrowsError(try pairing.open(blob, id: "00000000-0000-0000-0000-000000000002"))
         XCTAssertEqual(try JSONDecoder().decode(SyncClip.self, from: json).json(), json)
+    }
+
+    func testLocalServerNeedsTheCertificateOfThePairedHost() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("cert")
+        let openssl = Process()
+        openssl.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
+        openssl.arguments = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=sync.example",
+                             "-addext", "subjectAltName=DNS:sync.example", "-addext", "extendedKeyUsage=serverAuth",
+                             "-outform", "DER", "-keyout", folder.appendingPathComponent("key").path, "-out", file.path]
+        openssl.standardError = FileHandle.nullDevice
+        try openssl.run()
+        openssl.waitUntilExit()
+        let certificate = try XCTUnwrap(SecCertificateCreateWithData(nil, Data(contentsOf: file) as CFData))
+        func trust(anchored: Bool) throws -> SecTrust {
+            var trust: SecTrust?
+            SecTrustCreateWithCertificates(certificate, SecPolicyCreateBasicX509(), &trust)
+            if anchored { SecTrustSetAnchorCertificates(trust!, [certificate] as CFArray) }
+            return try XCTUnwrap(trust)
+        }
+        XCTAssertTrue(LANTrust.accepts(try trust(anchored: true), host: "sync.example"))
+        XCTAssertFalse(LANTrust.accepts(try trust(anchored: true), host: "sync.local"))
+        XCTAssertFalse(LANTrust.accepts(try trust(anchored: false), host: "sync.example"))
     }
 
     func testLinksToPlainHTTPOrWithoutAKeyAreRefused() {

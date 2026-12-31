@@ -141,7 +141,7 @@ class ClipLibrary(context: Context) {
 
     private fun report(e: Exception) {
         status = if (e is HttpStatus && e.code == 401) "This pairing link is no longer valid"
-        else "Sync server not reachable. Is Tailscale on?"
+        else "Sync server not reachable. Away from home it needs Tailscale."
     }
 
     /** Returns whether everything made here is on the server. */
@@ -182,14 +182,16 @@ class ClipLibrary(context: Context) {
     private suspend fun changes(client: SyncClient, since: Long, wait: Int): SyncClient.Changes = coroutineScope {
         val open = AtomicReference<HttpURLConnection?>()
         val done = AtomicBoolean()
+        val cancelled = AtomicBoolean()
         // Closing the connection is the only way out of a blocked read. Repeated,
         // since it does nothing to one that is still being set up.
         val closer = launch(Dispatchers.IO) {
             try { awaitCancellation() } finally {
+                cancelled.set(true)
                 while (!done.get()) { open.get()?.disconnect(); Thread.sleep(50) }
             }
         }
-        try { withContext(Dispatchers.IO) { client.changes(since, wait, open::set) } } finally {
+        try { withContext(Dispatchers.IO) { client.changes(since, wait, open::set, cancelled::get) } } finally {
             done.set(true)
             closer.cancel()
         }
@@ -197,35 +199,47 @@ class ClipLibrary(context: Context) {
 
     private suspend fun pull(pairing: Pairing, client: SyncClient, wait: Int) {
         var page = changes(client, seq, wait)
+        // This is cancelled only a moment after unpairing, and must not touch the next pairing.
+        if (this.pairing !== pairing) return
         if (page.epoch != epoch) {
             if (epoch.isNotEmpty()) {
                 page = changes(client, 0, 0)
+                if (this.pairing !== pairing) return
                 // A rebuilt server: what is worth keeping comes back from the Mac.
                 entries.filter { !it.unsent }.forEach { remove(it.id) }
             }
             epoch = page.epoch
+            seq = 0
         }
-        for (change in page.items) {
-            if (change.id in deletes) continue
-            val record = try {
-                withContext(Dispatchers.IO) { client.read(change) }
-            } catch (e: Exception) { if (SyncClient.isBadRecord(e)) continue else throw e }
-            if (change.id in deletes || change.id in deleted) continue
-            if (record == null) { remove(change.id); continue }
-            record.second?.let { image ->
-                try { withContext(Dispatchers.IO) { write(change.id, image) } } finally {
-                    // Unpaired or deleted while it was being written.
-                    if (this.pairing !== pairing || change.id in deleted) image(change.id).delete()
-                }
+        try {
+            for (change in page.items) {
+                apply(change, pairing, client)
+                if (this.pairing !== pairing) return
+                // Also when the app is closed halfway, the next time starts here.
+                seq = change.seq
             }
-            if (change.id in deleted) continue
-            val others = entries.filter { it.id != change.id }
-            val index = others.indexOfFirst { it.clip.created < record.first.created }.let { if (it < 0) others.size else it }
-            entries = others.toMutableList().apply { add(index, Entry(change.id, record.first)) }
-        }
-        seq = page.seq
-        save()
+            seq = page.seq
+        } finally { if (this.pairing === pairing) save() }
         status = "Up to date"
+    }
+
+    private suspend fun apply(change: SyncClient.Change, pairing: Pairing, client: SyncClient) {
+        if (change.id in deletes) return
+        val record = try {
+            withContext(Dispatchers.IO) { client.read(change) }
+        } catch (e: Exception) { if (SyncClient.isBadRecord(e)) return else throw e }
+        if (this.pairing !== pairing || change.id in deletes || change.id in deleted) return
+        if (record == null) { remove(change.id); return }
+        record.second?.let { image ->
+            try { withContext(Dispatchers.IO) { write(change.id, image) } } finally {
+                // Unpaired or deleted while it was being written.
+                if (this.pairing !== pairing || change.id in deleted) image(change.id).delete()
+            }
+        }
+        if (this.pairing !== pairing || change.id in deleted) return
+        val others = entries.filter { it.id != change.id }
+        val index = others.indexOfFirst { it.clip.created < record.first.created }.let { if (it < 0) others.size else it }
+        entries = others.toMutableList().apply { add(index, Entry(change.id, record.first)) }
     }
 
     private fun write(id: String, data: ByteArray) {

@@ -39,7 +39,7 @@ final class ShareViewController: UIViewController {
             if failed == 0, sent > 0 {
                 message = "Sent"
             } else {
-                message = "\(failed) of \(sent + failed) could not be sent. Is Tailscale on?"
+                message = "\(failed) of \(sent + failed) could not be sent. Away from home it needs Tailscale."
             }
         } else {
             message = "Open Pesty and pair it with your Mac first."

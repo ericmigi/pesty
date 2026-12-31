@@ -3,13 +3,15 @@
 
 A record is an id, a sequence number and an opaque blob; the key never leaves
 the devices. Listens on localhost only: put `tailscale serve` in front of it.
+With PESTY_TLS_CERT and PESTY_TLS_KEY it also serves HTTPS to the local network
+on port 8443 (see setup_lan.sh).
 
     PUT    /r/<id>                   store a blob
     GET    /r/<id>                   read it
     DELETE /r/<id>                   leave a tombstone
     GET    /changes?since=N[&wait=S] records changed after N, oldest first
 """
-import base64, hashlib, hmac, json, os, re, secrets, sqlite3, threading, time
+import base64, hashlib, hmac, json, os, re, secrets, sqlite3, ssl, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -136,5 +138,20 @@ def make_server(path, token_hash, port):
     return server
 
 
+def make_lan_server(server, cert, key, address=("0.0.0.0", 8443)):
+    """The same records over HTTPS, for devices on the local network."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    lan = ThreadingHTTPServer(address, server.RequestHandlerClass)
+    lan.daemon_threads = True
+    # The handshake waits for the handler's thread, or a silent client would block all others.
+    lan.socket = context.wrap_socket(lan.socket, server_side=True, do_handshake_on_connect=False)
+    return lan
+
+
 if __name__ == "__main__":
-    make_server(os.environ["PESTY_DB"], os.environ["PESTY_TOKEN_SHA256"], int(os.environ.get("PORT", "8787"))).serve_forever()
+    server = make_server(os.environ["PESTY_DB"], os.environ["PESTY_TOKEN_SHA256"], int(os.environ.get("PORT", "8787")))
+    if "PESTY_TLS_CERT" in os.environ:
+        lan = make_lan_server(server, os.environ["PESTY_TLS_CERT"], os.environ["PESTY_TLS_KEY"])
+        threading.Thread(target=lan.serve_forever, daemon=True).start()
+    server.serve_forever()

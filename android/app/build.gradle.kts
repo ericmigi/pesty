@@ -9,7 +9,8 @@ android {
     defaultConfig {
         applicationId = "com.ericmigi.pesty"
         minSdk = 29
-        targetSdk = 37
+        // 37 asks the user for permission to reach the server on the home network.
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
     }

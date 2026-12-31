@@ -131,7 +131,7 @@ final class ClipLibrary {
 
     private func report(_ error: Error) {
         status = if case SyncError.status(401) = error { "This pairing link is no longer valid" }
-            else { "Sync server not reachable. Is Tailscale on?" }
+            else { "Sync server not reachable. Away from home it needs Tailscale." }
     }
 
     func sendChanges() async {

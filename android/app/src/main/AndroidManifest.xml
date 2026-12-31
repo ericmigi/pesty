@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Useless unless adb starts it: only adb can lend the permission. -->
+    <instrumentation android:name=".ClipWatcher" android:targetPackage="com.ericmigi.pesty" tools:targetApi="31" />
 
     <!-- No backup: it would carry the key and a readable copy of the clips. -->
     <application

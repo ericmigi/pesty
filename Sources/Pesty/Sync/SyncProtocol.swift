@@ -69,6 +69,12 @@ struct SyncPairing: Equatable {
         return parts.url!
     }
 
+    /// Where the server answers on its own network, for when Tailscale is off.
+    var lanURL: URL? {
+        guard url.scheme == "https", let name = url.host?.split(separator: ".").first else { return nil }
+        return URL(string: "https://\(name).local:8443")
+    }
+
     private func derive(_ label: String) -> Data {
         Data(HMAC<SHA256>.authenticationCode(for: Data(label.utf8), using: SymmetricKey(data: key)))
     }
@@ -91,6 +97,24 @@ struct SyncPairing: Equatable {
         guard plain.count >= 4 + length else { throw SyncError.badRecord }
         let image = plain.dropFirst(4 + length)
         return (Data(plain.dropFirst(4).prefix(length)), image.isEmpty ? nil : Data(image))
+    }
+}
+
+/// Holds a server on the local network to the certificate of the paired host.
+final class LANTrust: NSObject, URLSessionTaskDelegate {
+    private let host: String
+    init(host: String) { self.host = host }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        guard let trust = challenge.protectionSpace.serverTrust else { return completionHandler(.performDefaultHandling, nil) }
+        if Self.accepts(trust, host: host) { completionHandler(.useCredential, URLCredential(trust: trust)) }
+        else { completionHandler(.cancelAuthenticationChallenge, nil) }
+    }
+
+    static func accepts(_ trust: SecTrust, host: String) -> Bool {
+        SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, host as CFString))
+        return SecTrustEvaluateWithError(trust, nil)
     }
 }
 
@@ -118,16 +142,26 @@ struct SyncClient {
     let pairing: SyncPairing
     var session = URLSession(configuration: .ephemeral)
 
-    private func call(_ method: String, _ path: String, body: Data? = nil) async throws -> Data {
-        let base = pairing.url.absoluteString
+    private func call(_ method: String, _ path: String, body: Data? = nil, wait: Int = 0) async throws -> Data {
+        do { return try await call(method, path, body: body, wait: wait, at: pairing.url) }
+        catch let error as URLError where error.code != .cancelled {
+            guard let lan = pairing.lanURL, let host = pairing.url.host else { throw error }
+            do { return try await call(method, path, body: body, wait: wait, at: lan, delegate: LANTrust(host: host)) }
+            catch is URLError { try Task.checkCancellation(); throw error }
+        }
+    }
+
+    private func call(_ method: String, _ path: String, body: Data?, wait: Int, at server: URL,
+                      delegate: URLSessionTaskDelegate? = nil) async throws -> Data {
+        let base = server.absoluteString
         guard let url = URL(string: (base.hasSuffix("/") ? String(base.dropLast()) : base) + path) else { throw SyncError.badRecord }
-        var request = URLRequest(url: url, timeoutInterval: 70)
+        var request = URLRequest(url: url, timeoutInterval: TimeInterval(wait + 15))
         request.httpMethod = method
         request.setValue("Bearer \(pairing.token)", forHTTPHeaderField: "Authorization")
         let (data, response) = if let body {
-            try await session.upload(for: request, from: body)
+            try await session.upload(for: request, from: body, delegate: delegate)
         } else {
-            try await session.data(for: request)
+            try await session.data(for: request, delegate: delegate)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw SyncError.status(status) }
@@ -135,7 +169,7 @@ struct SyncClient {
     }
 
     func changes(since: Int, wait: Int) async throws -> Changes {
-        let page = try JSONDecoder().decode(Changes.self, from: await call("GET", "/changes?since=\(since)&wait=\(wait)"))
+        let page = try JSONDecoder().decode(Changes.self, from: await call("GET", "/changes?since=\(since)&wait=\(wait)", wait: wait))
         // The ids name files on the devices, and the server is not trusted.
         guard page.items.allSatisfy({ UUID(uuidString: $0.id) != nil }) else { throw SyncError.badRecord }
         return page

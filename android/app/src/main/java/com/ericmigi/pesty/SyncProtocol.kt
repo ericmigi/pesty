@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.util.Base64
+import javax.net.ssl.HttpsURLConnection
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
@@ -52,6 +53,9 @@ data class SyncClip(
 }
 
 class Pairing private constructor(val link: String, val url: String, private val key: ByteArray) {
+    val host: String get() = URI(url).host
+    /** Where the server answers on its own network, for when Tailscale is off. */
+    val lanUrl: String? get() = if (url.startsWith("https:")) "https://${host.substringBefore('.')}.local:8443" else null
     val token: String get() = derive("pesty-sync-auth").joinToString("") { "%02x".format(it) }
 
     private fun derive(label: String): ByteArray =
@@ -101,17 +105,30 @@ class HttpStatus(val code: Int) : IOException("HTTP $code")
 
 /** Blocking calls: use them off the main thread. */
 class SyncClient(private val pairing: Pairing) {
-    class Change(val id: String, val isDeleted: Boolean, val blob: ByteArray?)
+    class Change(val id: String, val seq: Long, val isDeleted: Boolean, val blob: ByteArray?)
     class Changes(val epoch: String, val seq: Long, val items: List<Change>)
 
     private fun call(
         method: String, path: String, body: ByteArray? = null, opened: (HttpURLConnection) -> Unit = {},
+        isCancelled: () -> Boolean = { false },
+    ): ByteArray = try { call(pairing.url, method, path, body, opened) } catch (e: IOException) {
+        val lan = pairing.lanUrl
+        if (e is HttpStatus || lan == null || isCancelled()) throw e
+        try { call(lan, method, path, body, opened) } catch (e2: HttpStatus) { throw e2 } catch (_: IOException) { throw e }
+    }
+
+    private fun call(
+        server: String, method: String, path: String, body: ByteArray?, opened: (HttpURLConnection) -> Unit,
     ): ByteArray {
-        val connection = URL(pairing.url + path).openConnection() as HttpURLConnection
+        val connection = URL(server + path).openConnection() as HttpURLConnection
+        // On the local network too, only the certificate of the paired host will do.
+        if (server != pairing.url) (connection as HttpsURLConnection).setHostnameVerifier { _, session ->
+            HttpsURLConnection.getDefaultHostnameVerifier().verify(pairing.host, session)
+        }
         opened(connection)
         try {
             connection.requestMethod = method
-            connection.connectTimeout = 15_000
+            connection.connectTimeout = 5_000
             connection.readTimeout = 70_000
             connection.setRequestProperty("Authorization", "Bearer ${pairing.token}")
             if (body != null) {
@@ -124,8 +141,8 @@ class SyncClient(private val pairing: Pairing) {
         } finally { connection.disconnect() }
     }
 
-    fun changes(since: Long, wait: Int, opened: (HttpURLConnection) -> Unit = {}): Changes {
-        val json = JSONObject(String(call("GET", "/changes?since=$since&wait=$wait", opened = opened)))
+    fun changes(since: Long, wait: Int, opened: (HttpURLConnection) -> Unit, isCancelled: () -> Boolean): Changes {
+        val json = JSONObject(String(call("GET", "/changes?since=$since&wait=$wait", null, opened, isCancelled)))
         val items = json.getJSONArray("items")
         return Changes(json.getString("epoch"), json.getLong("seq"), List(items.length()) {
             val item = items.getJSONObject(it)
@@ -133,7 +150,7 @@ class SyncClient(private val pairing: Pairing) {
             val id = item.getString("id")
             // The ids name files on the devices, and the server is not trusted.
             if (!ID.matches(id)) throw IOException("bad record id")
-            Change(id, item.isNull("size"), blob)
+            Change(id, item.getLong("seq"), item.isNull("size"), blob)
         })
     }
 
