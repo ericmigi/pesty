@@ -48,6 +48,17 @@ enum LinkPreviewPolicy {
         return !words.contains { $0.count >= 24 && $0.contains(where: \.isNumber) }
     }
 
+    /// Where a page that was opened may go on to. It may not reach into the
+    /// local network or open other apps.
+    static func allowsNavigation(to url: URL, isMainFrame: Bool) -> Bool {
+        switch url.scheme?.lowercased() {
+        case "https": isPublic(url.host?.lowercased() ?? "")
+        case "about": true
+        case "blob", "data": !isMainFrame
+        default: false
+        }
+    }
+
     private static func isPublic(_ host: String) -> Bool {
         guard host.contains("."), !host.contains(":"), !host.hasSuffix(".") else { return false }
         let last = host.split(separator: ".").last ?? ""
@@ -58,8 +69,8 @@ enum LinkPreviewPolicy {
 }
 
 /// Titles and pictures of copied links. Off unless the user turns it on, since
-/// it is the one feature that contacts the sites whose links were copied, and
-/// even then only for links whose card is on screen.
+/// it contacts the sites whose links were copied without being asked, and even
+/// then only for links whose card is on screen.
 @Observable
 @MainActor
 final class LinkPreviewStore {

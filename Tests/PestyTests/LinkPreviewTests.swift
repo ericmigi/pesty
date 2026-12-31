@@ -40,6 +40,19 @@ final class LinkPreviewTests: XCTestCase {
         }
     }
 
+    func testAnOpenedPageCannotLeaveTheWeb() throws {
+        func goes(_ string: String, isMainFrame: Bool = true) throws -> Bool {
+            LinkPreviewPolicy.allowsNavigation(to: try XCTUnwrap(URL(string: string)), isMainFrame: isMainFrame)
+        }
+        XCTAssertTrue(try goes("https://accounts.example.com/login"))
+        XCTAssertTrue(try goes("about:blank"))
+        XCTAssertTrue(try goes("data:text/html,a", isMainFrame: false))
+        for link in ["http://example.com/", "https://192.168.1.1/", "https://nas.local/", "data:text/html,a",
+                     "file:///etc/hosts", "zoommtg://join", "https://localhost/"] {
+            XCTAssertFalse(try goes(link), link)
+        }
+    }
+
     private func makeStore(_ previews: [String: LinkPreview]) throws -> (LinkPreviewStore, URL, () -> [String: LinkPreview]) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesty-links-\(UUID().uuidString)", isDirectory: true)

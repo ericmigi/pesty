@@ -135,6 +135,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         if notification.object as? NSWindow === previewWindow {
             previewedItemID = nil
+            // The window is kept, and a web page in it would go on running.
+            previewWindow?.contentViewController = nil
         }
     }
 

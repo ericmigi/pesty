@@ -29,6 +29,13 @@ struct ClipPreviewView: View {
                 // A picture is scaled to the window; only text needs to scroll.
                 preview
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else if let url = LinkPreviewPolicy.url(for: item) {
+                Text(url.absoluteString)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                LinkPageView(url: url)
+                    .id(url)
             } else {
                 ScrollView {
                     preview
@@ -83,17 +90,6 @@ struct ClipPreviewView: View {
             }
         case .text, .richText, .link:
             if let text = item.text, !text.isEmpty {
-                if let image = store.linkPreviews.image(for: item) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 320)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                if let title = store.linkPreviews.preview(for: item)?.title {
-                    Text(title).font(.title3.weight(.semibold)).textSelection(.enabled)
-                }
                 Text(text)
                     .font(.system(size: 14))
                     .textSelection(.enabled)

@@ -346,8 +346,8 @@ final class Settings {
         }
     }
 
-    /// Fetches titles and pictures for copied links. Off by default: it is the
-    /// only thing that makes Pesty contact other servers.
+    /// Fetches titles and pictures for copied links. Off by default: it
+    /// contacts sites without being asked, unlike opening a link's preview.
     var showLinkPreviews: Bool {
         didSet {
             guard isLoaded else { return }
