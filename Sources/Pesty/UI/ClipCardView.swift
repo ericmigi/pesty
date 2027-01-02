@@ -158,17 +158,14 @@ struct ClipCardView: View {
             if let linkImage {
                 // Decides nothing about the layout: the picture fills the space
                 // the card has instead of asking for its own size.
+                // All of it shows, since a logo or a headline is lost when cut
+                // off; its own colors fill what is left over.
                 Color.clear
-                    .overlay { Image(nsImage: linkImage).resizable().scaledToFill() }
+                    .overlay { store.linkPreviews.backdrop(for: item).map { Image(nsImage: $0).resizable().interpolation(.high) } }
+                    .overlay { Image(nsImage: linkImage).resizable().interpolation(.medium).scaledToFit() }
                     .clipped()
             } else {
-                VStack(spacing: 10) {
-                    Spacer(minLength: 0)
-                    Image(systemName: "safari").font(.system(size: 34, weight: .light))
-                        .foregroundStyle(Theme.cardTextTertiary)
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity)
+                placeholder("safari")
             }
         default:
             Text(item.text ?? "")
@@ -245,8 +242,9 @@ struct ClipCardView: View {
         VStack(alignment: .leading, spacing: 3) {
             if item.type == .link {
                 Text(store.linkPreviews.preview(for: item)?.title ?? item.contentTitle)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.cardTextPrimary).lineLimit(1)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.cardTextPrimary).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .bottom, spacing: 6) {
                 // A path is worth reading in full, so it wraps rather than

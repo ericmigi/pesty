@@ -77,6 +77,17 @@ final class LinkPreviewTests: XCTestCase {
         XCTAssertFalse(goes("http://router.local/", from: "http://nas.local/"))
     }
 
+    func testAPostIsTitledByItsText() {
+        let author = "Jane (@jane)\n12 likes · 3 replies"
+        let post = URL(string: "https://x.com/jane/status/1")!, page = URL(string: "https://example.com/status")!
+        XCTAssertEqual(LinkPreviewStore.title(author, summary: "Hello\n\nworld", url: post), "Hello world — Jane (@jane)")
+        XCTAssertEqual(LinkPreviewStore.title(author, summary: nil, url: post), "Jane (@jane)")
+        XCTAssertEqual(LinkPreviewStore.title("Jane on X: “Hi”", summary: "Hi", url: post), "Jane on X: “Hi”")
+        XCTAssertEqual(LinkPreviewStore.title("Jane (@jane)", summary: "Bio", url: URL(string: "https://x.com/jane")!), "Jane (@jane)")
+        XCTAssertEqual(LinkPreviewStore.title(" A page ", summary: "About it", url: page), "A page")
+        XCTAssertNil(LinkPreviewStore.title(" ", summary: nil, url: page))
+    }
+
     private func makeStore(_ previews: [String: LinkPreview]) throws -> (LinkPreviewStore, URL, () -> [String: LinkPreview]) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesty-links-\(UUID().uuidString)", isDirectory: true)
@@ -123,5 +134,7 @@ final class LinkPreviewTests: XCTestCase {
         XCTAssertEqual(small.pixelsWide, 640)
         XCTAssertEqual(small.pixelsHigh, 320)
         XCTAssertNil(LinkPreviewStore.downsample(Data("no image".utf8)))
+        XCTAssertNil(LinkPreviewStore.downsample(png, minPixels: small.pixelsWide + small.pixelsHigh))
+        XCTAssertNotNil(LinkPreviewStore.downsample(png, minPixels: 1))
     }
 }

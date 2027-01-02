@@ -107,6 +107,8 @@ final class LinkPreviewStore {
         return cache
     }()
 
+    @ObservationIgnored private let backdrops = NSCache<NSString, NSImage>()
+
     init(directory: URL, previews: [String: LinkPreview], persist: @escaping ([String: LinkPreview]) -> Void) {
         self.directory = directory
         self.previews = previews
@@ -130,6 +132,23 @@ final class LinkPreviewStore {
         return image
     }
 
+    /// The colors of the picture, to put behind it. Stretched from a few
+    /// pixels it looks blurred, without a filter to run while scrolling.
+    func backdrop(for item: ClipItem) -> NSImage? {
+        guard let name = preview(for: item)?.imageFileName else { return nil }
+        if let cached = backdrops.object(forKey: name as NSString) { return cached }
+        guard let image = image(for: item)?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 8, height: 8))
+        guard let small = context.makeImage() else { return nil }
+        let backdrop = NSImage(cgImage: small, size: NSSize(width: 8, height: 8))
+        backdrops.setObject(backdrop, forKey: name as NSString)
+        return backdrop
+    }
+
     func enable() { isEnabled = true }
 
     /// Turning previews off also removes what was downloaded.
@@ -137,6 +156,7 @@ final class LinkPreviewStore {
         isEnabled = false
         attempted = []
         images.removeAllObjects()
+        backdrops.removeAllObjects()
         try? FileManager.default.removeItem(at: directory)
         guard !previews.isEmpty else { return }
         previews = [:]
@@ -151,6 +171,7 @@ final class LinkPreviewStore {
             previews[key] = nil
             if let name = preview.imageFileName {
                 images.removeObject(forKey: name as NSString)
+                backdrops.removeObject(forKey: name as NSString)
                 try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
             }
         }
@@ -175,14 +196,34 @@ final class LinkPreviewStore {
         }
         guard !Task.isCancelled else { attempted.remove(key); return }
         guard let metadata else { return }
-        let data = await Self.imageData(from: metadata.imageProvider)
+        var data = await Self.imageData(from: metadata.imageProvider)
+        // A post without a picture has its author's. A mere favicon is too small to show.
+        if data == nil { data = await Self.imageData(from: metadata.iconProvider, minPixels: 120) }
         guard isEnabled else { return }
 
-        var preview = LinkPreview(title: metadata.title?.trimmingCharacters(in: .whitespacesAndNewlines))
-        if preview.title?.isEmpty == true { preview.title = nil }
+        var summary: String?
+        #if !MAS
+        // Not public, so not for the App Store.
+        if metadata.responds(to: NSSelectorFromString("summary")) { summary = metadata.value(forKey: "summary") as? String }
+        #endif
+        var preview = LinkPreview(title: Self.title(metadata.title, summary: summary, url: metadata.url ?? url))
         if let data { preview.imageFileName = store(data, for: key) }
         previews[key] = preview
         persist(previews)
+    }
+
+    /// The title of a post on X is its author and a count of likes; the post
+    /// itself is in the summary.
+    nonisolated static func title(_ title: String?, summary: String?, url: URL) -> String? {
+        func oneLine(_ text: String?) -> String {
+            (text ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        let isPost = ["x.com", "www.x.com", "mobile.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"]
+            .contains(url.host?.lowercased() ?? "") && url.pathComponents.contains("status")
+        let name = oneLine(isPost ? title?.split(whereSeparator: \.isNewline).first.map(String.init) : title)
+        let post = isPost ? oneLine(summary) : ""
+        let parts = [name.contains(post) ? "" : post, name].filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " — ")
     }
 
     private func store(_ data: Data, for key: String) -> String? {
@@ -198,23 +239,24 @@ final class LinkPreviewStore {
     }
 
     /// Downsampled and re-encoded, so a site's original file is never kept.
-    nonisolated private static func imageData(from provider: NSItemProvider?) async -> Data? {
+    nonisolated private static func imageData(from provider: NSItemProvider?, minPixels: Int = 0) async -> Data? {
         guard let provider, provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) else { return nil }
         return await withCheckedContinuation { continuation in
             _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
-                continuation.resume(returning: data.flatMap(downsample))
+                continuation.resume(returning: data.flatMap { downsample($0, minPixels: minPixels) })
             }
         }
     }
 
-    nonisolated static func downsample(_ data: Data) -> Data? {
+    nonisolated static func downsample(_ data: Data, minPixels: Int = 0) -> Data? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixels
         ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              max(image.width, image.height) >= minPixels else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.8])
     }
 }
