@@ -124,6 +124,10 @@ struct SyncClient {
     /// Leaves room under the server's 32 MB for the text around an image.
     static let imageLimit = 30_000_000
 
+    /// Photos of an Android phone's camera roll have ids of their own, of UUID
+    /// version 8, so that devices that do not show them need not download them.
+    static func isPhoto(_ id: String) -> Bool { Array(id)[14] == "8" }
+
     struct Change: Decodable {
         let id: String
         let seq: Int

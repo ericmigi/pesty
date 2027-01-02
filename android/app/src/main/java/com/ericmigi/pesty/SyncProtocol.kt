@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -57,6 +58,14 @@ class Pairing private constructor(val link: String, val url: String, private val
     /** Where the server answers on its own network, for when Tailscale is off. */
     val lanUrl: String? get() = if (url.startsWith("https:")) "https://${host.substringBefore('.')}.local:8443" else null
     val token: String get() = derive("pesty-sync-auth").joinToString("") { "%02x".format(it) }
+
+    /** The same for a photo each time, and told apart from a clip's by its version, 8. */
+    fun photoId(media: Long, added: Long): String {
+        val bytes = ByteBuffer.wrap(derive("pesty-photo-$media-$added"))
+        val high = bytes.getLong() and 0xF000L.inv() or 0x8000L
+        val low = bytes.getLong() and 0x3FFFFFFFFFFFFFFFL or Long.MIN_VALUE
+        return UUID(high, low).toString().uppercase()
+    }
 
     private fun derive(label: String): ByteArray =
         Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(label.toByteArray())
@@ -171,6 +180,10 @@ class SyncClient(private val pairing: Pairing) {
         call("PUT", "/r/$id", blob)
     }
 
+    fun exists(id: String): Boolean = try { call("GET", "/r/$id"); true } catch (e: HttpStatus) {
+        if (e.code == 404) false else throw e
+    }
+
     fun delete(id: String) { call("DELETE", "/r/$id") }
 
     companion object {
@@ -178,6 +191,8 @@ class SyncClient(private val pairing: Pairing) {
         const val IMAGE_LIMIT = 30_000_000
         private val ID = Regex("[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}")
         private const val RECORD_LIMIT = 32 shl 20
+
+        fun isPhoto(id: String) = id[14] == '8'
 
         /** Whether one bad record, and not the connection, is to blame. */
         fun isBadRecord(e: Exception) =

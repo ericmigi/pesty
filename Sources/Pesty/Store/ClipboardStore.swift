@@ -1,5 +1,7 @@
 import AppKit
+import ImageIO
 import Observation
+import UniformTypeIdentifiers
 
 extension Notification.Name {
     static let pestyStoreDidSave = Notification.Name("PestyStoreDidSave")
@@ -437,6 +439,13 @@ final class ClipboardStore {
                 history.removeLast(history.count - Self.timeRetentionSafetyCap)
             }
         }
+        if let cutoff = Self.retentionCutoff(daysAgo: Self.photoDays) {
+            func isOld(_ item: ClipItem) -> Bool { item.createdAt < cutoff && SyncClient.isPhoto(item.id.uuidString) }
+            for i in pinboards.indices where pinboards[i].items.contains(where: isOld) {
+                removed += pinboards[i].items.filter(isOld)
+                pinboards[i].items.removeAll(where: isOld)
+            }
+        }
         guard !removed.isEmpty else { return false }
         for item in removed { deleteImageFile(item) }
         markRetentionPruned(removed)
@@ -710,7 +719,10 @@ final class ClipboardStore {
             sourceAppName: item.sourceAppName,
             customTitle: item.customTitle,
             createdAt: createdAt)
-        if let dup = duplicateImageFile(item) { copy.imageFileName = dup }
+        if let dup = duplicateImageFile(item) {
+            copy.imageFileName = dup
+            if item.type == .file { copy.fileURLs = [imagesDir.appendingPathComponent(dup).absoluteString] }
+        }
         return copy
     }
 
@@ -1052,8 +1064,8 @@ final class ClipboardStore {
         return NSImage(contentsOf: url)
     }
 
-    func storeImageData(_ data: Data) -> String? {
-        let name = "\(UUID().uuidString).png"
+    func storeImageData(_ data: Data, as fileName: String? = nil) -> String? {
+        let name = fileName ?? "\(UUID().uuidString).png"
         let url = imagesDir.appendingPathComponent(name)
         do {
             try data.write(to: url, options: .atomic)
@@ -1064,7 +1076,7 @@ final class ClipboardStore {
 
     private func duplicateImageFile(_ item: ClipItem) -> String? {
         guard let src = imageURL(for: item), FileManager.default.fileExists(atPath: src.path) else { return nil }
-        let name = "\(UUID().uuidString).png"
+        let name = "\(UUID().uuidString).\(src.pathExtension)"
         let dst = imagesDir.appendingPathComponent(name)
         do {
             try FileManager.default.copyItem(at: src, to: dst)
@@ -1128,6 +1140,32 @@ final class ClipboardStore {
         if selectedID == nil { selectFirst() }
         reconcileMultiSelection()
         scheduleSave()
+    }
+
+    private static let cameraRollID = UUID(uuidString: "CA3E8A00-0000-4000-8000-000000000001")!
+    private static let photoDays = 30
+
+    /// A photo from a phone, kept as the file it is, on a pinboard of its own.
+    /// It may take the place of the smaller copy that came first.
+    func addPhoto(_ data: Data, id: UUID, name: String?, app: String?, date: Date) {
+        let known = pinboards.flatMap(\.items).first { $0.id == id }
+        // One edited here is no longer a file.
+        guard known == nil || known?.type == .file,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = (CGImageSourceGetType(source) as String?).flatMap({ UTType($0) }), type.conforms(to: .image),
+              let suffix = type.preferredFilenameExtension else { return }
+        let title = ((name ?? "Photo") as NSString).lastPathComponent
+        // Apps it is pasted into show the file name.
+        let stem = (title as NSString).deletingPathExtension.replacingOccurrences(of: ":", with: "-").prefix(60)
+        guard let file = storeImageData(data, as: "\(stem) \(UUID().uuidString.prefix(8)).\(suffix)") else { return }
+        if !pinboards.contains(where: { $0.id == Self.cameraRollID }) {
+            applyRemote(pinboards: [Pinboard(id: Self.cameraRollID, name: String(localized: "Camera Roll"),
+                                             colorHex: PinboardColor.suggested(for: pinboards).rawValue)])
+        }
+        let item = ClipItem(id: id, type: .file, imageFileName: file, imageHash: ImageRedactor.sha256Hex(data),
+                            fileURLs: [imagesDir.appendingPathComponent(file).absoluteString],
+                            sourceAppName: app, customTitle: known?.customTitle ?? title, createdAt: date)
+        applyRemote(clips: [(item, container: Self.cameraRollID.uuidString, imageSourceURL: nil)])
     }
 
     func applyRemoteDeletes(ids: [UUID]) {

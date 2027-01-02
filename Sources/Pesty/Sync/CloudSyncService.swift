@@ -165,7 +165,8 @@ final class CloudSyncService {
         var out: [String: Desired] = [:]
         for board in store.pinboards {
             out[board.id.uuidString] = Desired(fingerprint: fingerprint(board), isPinboard: true)
-            for item in board.items {
+            // A phone's photo is a file on this Mac only.
+            for item in board.items where !SyncClient.isPhoto(item.id.uuidString) {
                 out[item.id.uuidString] = Desired(
                     fingerprint: fingerprint(item, container: board.id.uuidString), isPinboard: false)
             }

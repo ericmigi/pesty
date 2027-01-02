@@ -11,8 +11,10 @@ import android.os.Bundle
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -101,7 +103,7 @@ class MainActivity : ComponentActivity() {
         onDismissRequest = { offered = null },
         title = { Text("Pair with ${pairing.url}?") },
         text = { Text("Continue only if the code came from your own Mac. Clips already in this app are replaced.") },
-        confirmButton = { TextButton({ library.pair(pairing); offered = null }) { Text("Pair") } },
+        confirmButton = { TextButton({ (application as PestyApp).cameraRoll.turnOff(); library.pair(pairing); offered = null }) { Text("Pair") } },
         dismissButton = { TextButton({ offered = null }) { Text("Cancel") } },
     )
 }
@@ -135,6 +137,12 @@ private fun LibraryScreen(library: ClipLibrary) {
     var boardId by rememberSaveable { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var unpairing by remember { mutableStateOf(false) }
+    val roll = (context.applicationContext as PestyApp).cameraRoll
+    val allowPhotos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) roll.turnOn()
+        val message = if (allowed) "New photos and screenshots now go to your Mac" else "Pesty needs access to all photos for this"
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
     val entries = library.entries
     val boards = remember(entries) { entries.mapNotNull { it.clip.board }.distinctBy { it.id }.sortedBy { it.name } }
     // Once its last clip is gone a pinboard has no chip to leave it by.
@@ -162,6 +170,10 @@ private fun LibraryScreen(library: ClipLibrary) {
                 Box {
                     TextButton({ menuOpen = true }) { Text("More") }
                     DropdownMenu(menuOpen, { menuOpen = false }) {
+                        DropdownMenuItem({ Text(if (roll.isOn) "Stop sending photos to Mac" else "Send new photos to Mac") }, {
+                            menuOpen = false
+                            if (roll.isOn) roll.turnOff() else allowPhotos.launch(CameraRoll.PERMISSION)
+                        })
                         DropdownMenuItem({ Text("Unpair") }, { menuOpen = false; unpairing = true })
                     }
                 }
@@ -198,7 +210,7 @@ private fun LibraryScreen(library: ClipLibrary) {
         onDismissRequest = { unpairing = false },
         title = { Text("Unpair this device?") },
         text = { Text("Removes the clips from this device. Your Mac keeps them.") },
-        confirmButton = { TextButton({ unpairing = false; library.unpair() }) { Text("Unpair") } },
+        confirmButton = { TextButton({ unpairing = false; roll.turnOff(); library.unpair() }) { Text("Unpair") } },
         dismissButton = { TextButton({ unpairing = false }) { Text("Cancel") } },
     )
 }

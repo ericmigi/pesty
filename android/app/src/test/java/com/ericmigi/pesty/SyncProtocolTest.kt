@@ -27,6 +27,15 @@ class SyncProtocolTest {
         assertThrows(GeneralSecurityException::class.java) { pairing.open(blob, id.replace('1', '2')) }
     }
 
+    @Test fun photosHaveAnIdOfTheirOwn() {
+        val photo = pairing.photoId(1, 2)
+        assertEquals(photo, pairing.photoId(1, 2))
+        assertNotEquals(photo, pairing.photoId(1, 3))
+        assertTrue(Regex("[0-9A-F]{8}-[0-9A-F]{4}-8[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}").matches(photo))
+        assertTrue(SyncClient.isPhoto(photo))
+        assertFalse(SyncClient.isPhoto(java.util.UUID.randomUUID().toString().uppercase()))
+    }
+
     @Test fun clipsSurviveJson() {
         val clip = SyncClip("link", 5, text = "https://a.example", html = "<b>é</b>", title = "T", board = Board("1", "B", "#FFFFFF"))
         assertEquals(clip, SyncClip.from(JSONObject(clip.toJson().toString())))

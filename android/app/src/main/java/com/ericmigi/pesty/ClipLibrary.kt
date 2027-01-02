@@ -33,6 +33,12 @@ class PestyApp : Application() {
     /** A pairing link waiting for the user's answer, kept here so that it survives a rotation. */
     var offered by mutableStateOf<Pairing?>(null)
     val library by lazy { ClipLibrary(this) }
+    val cameraRoll by lazy { CameraRoll(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        cameraRoll.resume()
+    }
 }
 
 data class Entry(val id: String, val clip: SyncClip, val unsent: Boolean = false)
@@ -224,7 +230,8 @@ class ClipLibrary(context: Context) {
     }
 
     private suspend fun apply(change: SyncClient.Change, pairing: Pairing, client: SyncClient) {
-        if (change.id in deletes) return
+        // The camera roll is for the Mac; the photos are here already.
+        if (change.id in deletes || SyncClient.isPhoto(change.id)) return
         val record = try {
             withContext(Dispatchers.IO) { client.read(change) }
         } catch (e: Exception) { if (SyncClient.isBadRecord(e)) return else throw e }

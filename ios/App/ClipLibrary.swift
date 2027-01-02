@@ -173,7 +173,8 @@ final class ClipLibrary {
             }
             saved.epoch = page.epoch
         }
-        for change in page.items {
+        // The camera roll of a phone is for the Mac.
+        for change in page.items where !SyncClient.isPhoto(change.id) {
             let record: (json: Data, clip: SyncClip, image: Data?)?
             do { record = try await client.read(change) } catch let error as URLError { throw error }
             catch SyncError.status(let code) { throw SyncError.status(code) } catch { continue }

@@ -200,7 +200,7 @@ final class DeviceSync {
     private func push(_ client: SyncClient) async throws {
         let desired = desired()
         for (id, entry) in desired.sorted(by: { $0.value.item.createdAt < $1.value.item.createdAt })
-        where state.pushed[id] != entry.version {
+        where state.pushed[id] != entry.version && !SyncClient.isPhoto(id) {
             try Task.checkCancellation()
             guard let clip = syncClip(entry.item, board: entry.board) else { continue }
             var image: Data?
@@ -258,7 +258,7 @@ final class DeviceSync {
             var record: (json: Data, clip: SyncClip, image: Data?)?
             do { record = try await client.read(change) } catch let error as URLError { throw error }
             catch SyncError.status(let code) { throw SyncError.status(code) } catch { continue }
-            if let data = record?.image { record?.image = await Task.detached { SyncImage.png(data) }.value }
+            if let data = record?.image, !SyncClient.isPhoto(change.id) { record?.image = await Task.detached { SyncImage.png(data) }.value }
             try Task.checkCancellation()
             apply(change.id, record)
         }
@@ -280,6 +280,13 @@ final class DeviceSync {
             return
         }
         let clip = record.clip
+        if SyncClient.isPhoto(id) {
+            if let image = record.image {
+                store.addPhoto(image, id: uuid, name: clip.title, app: clip.app, date: max(clip.date, state.since))
+            }
+            state.pushed[id] = "photo"
+            return
+        }
         // The other devices add and delete clips but never change one, so a
         // clip this Mac already knows can only be its own upload coming back.
         guard state.pushed[id] == nil, !holds(uuid), let type = ClipType(rawValue: clip.type), type != .file,

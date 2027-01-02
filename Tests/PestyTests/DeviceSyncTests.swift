@@ -203,6 +203,60 @@ final class DeviceSyncTests: XCTestCase {
         XCTAssertFalse(store.history.contains { $0.id == ignored })
     }
 
+    func testCameraRollPhotosKeepTheirFile() async throws {
+        let client = try await startServer()
+        let store = ClipboardStore(baseDirectory: try temporaryDirectory())
+        let sync = DeviceSync(store: store)
+        try sync.pair(client.pairing)
+        defer { sync.stop() }
+        func jpeg(_ side: Int) throws -> Data {
+            let rep = try XCTUnwrap(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 3,
+                hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            return try XCTUnwrap(rep.representation(using: .jpeg, properties: [:]))
+        }
+        func photos() -> [ClipItem] { store.pinboards.first { $0.name == "Camera Roll" }?.items ?? [] }
+        func files() throws -> [URL] {
+            try FileManager.default.contentsOfDirectory(at: store.dataDirectory.appendingPathComponent("images"), includingPropertiesForKeys: nil)
+        }
+        let id = "0A0B0C0D-0001-8002-8003-000000000001"
+        let clip = SyncClip(type: "image", app: "Phone", title: "../a.jpg", created: Int64(Date.now.timeIntervalSince1970 * 1000) + 5000)
+        let small = try jpeg(8), original = try jpeg(64)
+
+        try await client.put(clip, image: small, id: id)
+        try await wait("the small copy") { photos().count == 1 }
+        try await client.put(clip, image: original, id: id)
+        try await wait("the original") { try files().first.map { try Data(contentsOf: $0) } == original }
+        let photo = try XCTUnwrap(photos().first)
+        XCTAssertEqual(photos().count, 1)
+        XCTAssertEqual(try files().count, 1)
+        XCTAssertEqual(photo.cardTitle, "a.jpg")
+        XCTAssertEqual(ClipPreviewProvider.imageFileURL(for: photo)?.lastPathComponent, try files().first?.lastPathComponent)
+        XCTAssertTrue(store.history.isEmpty)
+
+        // A copy on another pinboard has a file of its own, and stays when the photo goes.
+        let board = store.addPinboard(name: "Kept")
+        XCTAssertTrue(store.saveToPinboard(photo, boardID: board.id))
+        let copy = try XCTUnwrap(store.pinboards.first { $0.id == board.id }?.items.first)
+        XCTAssertNotEqual(copy.fileURLs, photo.fileURLs)
+        XCTAssertFalse(store.saveToPinboard(photo, boardID: board.id), "the same photo again")
+        store.saveNow()
+        try await wait("the copy to be sent") { try await self.isOnServer(copy.id, client) }
+        let records = try await records(client)
+        XCTAssertEqual(records[id]?.clip, clip, "the photo is not sent back")
+
+        let roll = try XCTUnwrap(store.pinboards.first { $0.name == "Camera Roll" })
+        store.source = .pinboard(roll.id)
+        store.delete(photo, permanently: true)
+        store.saveNow()
+        try await wait("the photo to leave the server") { try await !self.isOnServer(photo.id, client) }
+        XCTAssertEqual(try files().map(\.lastPathComponent), [copy.imageFileName])
+
+        store.addPhoto(small, id: photo.id, name: "b.jpg", app: nil, date: .now.addingTimeInterval(-31 * 86_400))
+        XCTAssertTrue(photos().isEmpty)
+        XCTAssertEqual(try files().count, 1)
+    }
+
     func testPhotosArriveUpright() throws {
         let context = try XCTUnwrap(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpaceCreateDeviceRGB(),

@@ -110,6 +110,8 @@ struct ClipItem: Identifiable, Codable, Equatable {
         case .color:
             return colorHex == other.colorHex
         case .file:
+            // A photo's copies each have a file of their own.
+            if let h = imageHash, let oh = other.imageHash { return h == oh }
             return fileURLs == other.fileURLs
         default:
             return text == other.text
